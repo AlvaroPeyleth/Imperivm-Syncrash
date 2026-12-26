@@ -3,7 +3,7 @@
 ## v1.0.11 · Aplicador 1.0.11.0 · En comprobación · 27 de diciembre de 2026
 
 - `Syncrash.exe` incluye las [mejoras de pantalla](src/Screen/README.md#estabilidad-durante-el-juego) junto a las seis protecciones, la memoria ampliada y las voces. Con pantalla marcada, aplica una vez con el juego cerrado para actualizar desde v1.0.10.
-- El [registro de pantalla](docs/FUNCIONAMIENTO.md#recuperación-de-pantalla) permite actualizar o retirar los componentes anteriores identificados y conservar los que coinciden. Los archivos ajenos o modificados se respetan.
+- El [registro de pantalla](docs/FUNCIONAMIENTO.md#recuperación-de-pantalla) permite actualizar o retirar los componentes anteriores y conservar los que coinciden. Si se interrumpe el cambio de un archivo, el aplicador comprueba su identidad y contenido al reanudarlo. Respeta las copias ajenas o modificadas.
 - La exportación de fuentes incluye los cambios nativos, sus pruebas, las licencias y las instrucciones de reconstrucción. Las recetas de `gbr.exe` conservan su contenido.
 
 ## Pantalla x86 · Prueba 1 · 27 de diciembre de 2026

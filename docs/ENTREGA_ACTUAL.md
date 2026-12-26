@@ -2,7 +2,7 @@
 
 ## En comprobación · v1.0.11 · 27/12/2026
 
-El candidato `1.0.11.0` integra la [pantalla x86](../src/Screen/README.md#estabilidad-durante-el-juego) en el mismo EXE. Se mantienen los archivos de juego admitidos y el resultado de las seis protecciones con LAA. La [compilación de Windows](../.github/workflows/ci.yml) comprueba la actualización desde v1.0.10, la recuperación, la retirada y la reconstrucción desde las fuentes exportadas. Faltan la verificación del ejecutable completo, su publicación y las pruebas dentro del juego.
+El candidato `1.0.11.0` integra la [pantalla x86](../src/Screen/README.md#estabilidad-durante-el-juego) en el mismo EXE. Se mantienen los archivos de juego admitidos y el resultado de las seis protecciones con LAA. La [primera compilación integrada](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52026517936) pasó 86 pruebas con pantalla y se reprodujo en dos máquinas Windows. Se ha añadido la [recuperación de cambios interrumpidos](FUNCIONAMIENTO.md#recuperación-de-pantalla). Falta verificar esta revisión y publicar un único `Syncrash.exe`. Sigue pendiente medir su efecto en partida.
 
 ## Entrega actual · v1.0.10 · 26/12/2026
 

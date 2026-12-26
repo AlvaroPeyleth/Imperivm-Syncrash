@@ -4,7 +4,7 @@
 <h1 align="center">Syncrash</h1>
 <p align="center"><strong>Un parche para reducir los cierres de Imperivm.</strong></p>
 <p align="center">
-  <a href="https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/latest">Descargar Syncrash</a> ·
+  <a href="https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/latest/download/Syncrash.exe"><strong>Descargar Syncrash.exe · Última versión</strong></a> ·
   <a href="docs/TRANSPARENCIA.md">Qué modifica</a> ·
   <a href="docs/SEGURIDAD.md">Código y transparencia</a> ·
   <a href="docs/ENTREGA_ACTUAL.md">Verificar la descarga</a> ·
@@ -29,7 +29,7 @@ Syncrash amplía la memoria disponible y ofrece pantalla adaptable con suavizado
 
 ## Descargar y jugar
 
-Descarga **[Syncrash.exe](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/latest/download/Syncrash.exe)**. Puedes [verificar el archivo](docs/ENTREGA_ACTUAL.md) antes de abrirlo. El aplicador funciona sin instalar nada más.
+El enlace de descarga de la cabecera siempre apunta a la última versión. Solo necesitas **Syncrash.exe**. Puedes [verificar el archivo](docs/ENTREGA_ACTUAL.md) antes de abrirlo.
 
 1. Cierra Imperivm y abre **Syncrash.exe**.
 2. Si no encuentra el juego, pulsa **Elegir…** y selecciona el `gbr.exe` de tu edición de Steam sin mods.

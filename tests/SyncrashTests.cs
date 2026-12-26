@@ -61,6 +61,8 @@ internal static partial class SyncrashTests
         Run("screen recognizes 80 current and historic journal states", ScreenGenerations);
         Run("screen migration recovers on either side of the journal switch", ScreenUpgradeRecovery);
         Run("screen migration protects modified, locked and unclaimed files", ScreenUpgradeConflicts);
+        Run("screen retries interrupted file moves and deletions", ScreenPendingOperations);
+        Run("screen rejects an identical replacement during a pending operation", ScreenPendingReplacement);
         if (args.Length == 2) Run("both v1.0.10 screen profiles upgrade to the embedded release and uninstall", () => ScreenReleaseUpgrade(args[1]));
         Run("screen deselection applies base, removes owned files and is idempotent", ScreenDeselection);
         Run("screen deselection validates before patch and preserves files on base failure", ScreenDeselectionFailure);

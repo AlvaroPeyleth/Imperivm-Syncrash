@@ -2,8 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
+using Microsoft.Win32.SafeHandles;
 
 internal sealed class ScreenFile
 {
@@ -49,7 +52,7 @@ internal static class ScreenCompatibility
         var legacy = PreviousFiles(false);
         legacy[1] = new ScreenFile(legacy[1].Name, "d22373941271d906e49a5d66dde020be2e3bdc49cc3020ceea954420d838592a");
         legacy[2] = new ScreenFile(legacy[2].Name, "d46109c8cfa9111e33cb4136f605407beef4bbd809047b3a06792ce0e8adabc3");
-        string hash = PatchEngine.HashFile(marker);
+        string hash = new Journal(marker).ManifestHash;
         foreach (ScreenFile[] files in new[] { ProductionFiles(), ProductionFiles(true), PreviousFiles(false), PreviousFiles(true), legacy })
             if (Confirmed(files, hash) >= 0) return files;
         throw new IOException("El registro de pantalla no corresponde a una versión admitida. Usa su aplicador original para retirarla.");
@@ -96,6 +99,70 @@ internal static class ScreenCompatibility
         return -1;
     }
 
+    // A rename and a journal update are two separate filesystem operations.
+    // While either one can be interrupted, identify the staged/retiring file by
+    // volume and file ID in addition to its content. Do not store raw volume IDs.
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FileIdInfo { public ulong Volume, Low, High; }
+
+    [DllImport("kernel32.dll")]
+    private static extern bool GetFileInformationByHandleEx(SafeFileHandle file, int infoClass,
+        out FileIdInfo info, uint size);
+
+    private static string FileIdentity(FileStream stream)
+    {
+        FileIdInfo info;
+        const int fileIdInfoClass = 18;
+        if (!GetFileInformationByHandleEx(stream.SafeFileHandle, fileIdInfoClass, out info,
+            (uint)Marshal.SizeOf(typeof(FileIdInfo))) || (info.Low == 0 && info.High == 0)) return null;
+        string key = info.Volume.ToString("x16") + info.Low.ToString("x16") + info.High.ToString("x16");
+        return PatchEngine.HashBytes(Encoding.ASCII.GetBytes(key));
+    }
+
+    private sealed class Journal
+    {
+        internal readonly byte[] Raw;
+        internal readonly string ManifestHash, Identity;
+        internal readonly int Pending = -1;
+
+        internal Journal(string path)
+        {
+            using (var stream = File.OpenRead(path))
+            {
+                if (stream.Length > 1024) throw new IOException("Registro de pantalla desconocido. Se conserva.");
+                using (var reader = new BinaryReader(stream)) Raw = reader.ReadBytes((int)stream.Length);
+            }
+            // Only a single trailing line can supplement an exact known record.
+            var tail = Regex.Match(Encoding.ASCII.GetString(Raw), @"\npending ([0-3]) ([0-9a-f]{64})\n\z");
+            byte[] manifest = Raw;
+            if (tail.Success)
+            {
+                Pending = tail.Groups[1].Value[0] - '0';
+                Identity = tail.Groups[2].Value;
+                manifest = new byte[tail.Index + 1];
+                Array.Copy(Raw, manifest, manifest.Length);
+            }
+            ManifestHash = PatchEngine.HashBytes(manifest);
+        }
+    }
+
+    internal static byte[] PendingMarker(ScreenFile[] files, int mask, int index, string source)
+    {
+        string identity;
+        if (!Exists(source)) throw new IOException("Falta " + files[index].Name + ".");
+        using (var input = File.OpenRead(source))
+        {
+            if (PatchEngine.HashStream(input) != files[index].Hash)
+                throw new IOException("Ha cambiado " + files[index].Name + ". Se conserva.");
+            identity = FileIdentity(input);
+        }
+        byte[] manifest = Marker(files, mask & ~(1 << index));
+        // A filesystem without stable IDs keeps the conservative p0..pE policy.
+        if (identity == null) return manifest;
+        return Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(manifest) +
+            "pending " + index.ToString(System.Globalization.CultureInfo.InvariantCulture) + " " + identity + "\n");
+    }
+
     private static bool Exists(string path, bool forRemoval = false)
     {
         if (Directory.Exists(path)) throw new IOException("Hay una carpeta donde se esperaba un archivo: " + Path.GetFileName(path));
@@ -116,14 +183,16 @@ internal static class ScreenCompatibility
 
     // Missing files can be repaired. An unconfirmed file belongs to someone else,
     // even if its content is identical to one of the packaged components.
-    private static int InspectFiles(string directory, ScreenFile[] files, bool forRemoval, out int recorded)
+    private static int InspectFiles(string directory, ScreenFile[] files, bool forRemoval, out int recorded, bool recover = false)
     {
         string marker = Path.Combine(directory, MarkerName);
         recorded = -1;
+        Journal journal = null;
         if (Exists(marker, forRemoval))
         {
-            recorded = Confirmed(files, PatchEngine.HashFile(marker));
-            if (recorded < 0)
+            journal = new Journal(marker);
+            recorded = Confirmed(files, journal.ManifestHash);
+            if (recorded < 0 || (journal.Pending >= 0 && (recorded & (1 << journal.Pending)) != 0))
                 throw new IOException("Hay otra configuración de pantalla instalada. Desmarca pantalla y aplica para retirarla; después marca y aplica las nuevas opciones. Los archivos se han conservado.");
         }
         int present = 0;
@@ -132,11 +201,22 @@ internal static class ScreenCompatibility
             ScreenFile file = files[i];
             string path = Path.Combine(directory, file.Name);
             if (!Exists(path, recorded >= 0 && forRemoval)) continue;
-            if (recorded < 0 || (recorded & (1 << i)) == 0)
+            bool pending = journal != null && journal.Pending == i;
+            if (recorded < 0 || (!pending && (recorded & (1 << i)) == 0))
                 throw new IOException("Ya existe " + file.Name + " sin un registro de Syncrash. No se ha sustituido. Retira primero el otro mod o ensayo de pantalla.");
-            if (PatchEngine.HashFile(path) != file.Hash)
-                throw new IOException("Ha cambiado " + file.Name + ". No se ha sustituido ni eliminado. Conserva el archivo y revisa la instalación.");
-            present |= 1 << i;
+            using (var input = File.OpenRead(path))
+            {
+                if (PatchEngine.HashStream(input) != file.Hash || (pending && FileIdentity(input) != journal.Identity))
+                    throw new IOException("Ha cambiado " + file.Name + ". No se ha sustituido ni eliminado. Conserva el archivo y revisa la instalación.");
+            }
+            if (!pending || recover) present |= 1 << i;
+        }
+        if (recover && journal != null && journal.Pending >= 0)
+        {
+            // Only called under the directory mutex after checking every file.
+            // Read-only checks never complete a pending write on the user's behalf.
+            recorded |= present & (1 << journal.Pending);
+            Publish(marker, Marker(files, recorded), journal.Raw);
         }
         return present;
     }
@@ -160,44 +240,67 @@ internal static class ScreenCompatibility
 
     private static int PublishComponent(string directory, ScreenFile[] files, int confirmed, int index)
     {
-        int next = confirmed | (1 << index);
-        string marker = Path.Combine(directory, MarkerName);
-        if (!Exists(marker, true)) throw new IOException("Falta el registro de pantalla.");
-        // A shared reader can block replacement of the record. Acquire write access
-        // before publishing anything and hold it while confirming the new file.
-        using (var journal = File.Open(marker, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
-        {
-            byte[] expected = Marker(files, confirmed);
-            byte[] updated = Marker(files, next);
-            if (updated.Length != expected.Length || PatchEngine.HashStream(journal) != PatchEngine.HashBytes(expected))
-                throw new IOException("Ha cambiado el registro de pantalla. Se conserva.");
-            Publish(Path.Combine(directory, files[index].Name), files[index].Data);
-            // Only the two ASCII bytes p0..pE or v1 differ. Leave the file list untouched.
-            journal.Position = MarkerPrefix.Length;
-            journal.Write(updated, MarkerPrefix.Length, 2);
-            journal.Flush(true);
-        }
-        return next;
+        string stage = Stage(Path.Combine(directory, files[index].Name), files[index].Data);
+        try { return ChangeComponent(directory, files, confirmed, index, ref stage); }
+        finally { if (File.Exists(stage)) File.Delete(stage); }
     }
 
     private static int RemoveFile(string directory, ScreenFile[] files, int confirmed, int index)
     {
         int next = confirmed & ~(1 << index);
         if (next == confirmed) return confirmed;
+        if (!Exists(Path.Combine(directory, files[index].Name), true))
+        {
+            Record(directory, files, confirmed, next);
+            return next;
+        }
+        string stage = null;
+        return ChangeComponent(directory, files, confirmed, index, ref stage);
+    }
+
+    private static int ChangeComponent(string directory, ScreenFile[] files, int confirmed, int index, ref string stage)
+    {
         string path = Path.Combine(directory, files[index].Name);
-        // Withdraw the claim before deleting. Never claim a file created after a crash.
-        Record(directory, files, confirmed, next);
-        if (!Exists(path, true)) return next;
-        if (PatchEngine.HashFile(path) != files[index].Hash)
-            throw new IOException("Ha cambiado " + files[index].Name + ". Se conserva.");
-        try { File.Delete(path); }
+        string marker = Path.Combine(directory, MarkerName);
+        bool removing = stage == null;
+        int next = confirmed ^ (1 << index);
+        byte[] expected = Marker(files, confirmed);
+        byte[] pending = PendingMarker(files, confirmed, index, stage ?? path);
+        bool hasIdentity = pending.Length != expected.Length;
+        if (removing || hasIdentity) Publish(marker, pending, expected);
+        if (!Exists(marker, true)) throw new IOException("Falta el registro de pantalla.");
+        try
+        {
+            // A shared reader must not let us publish a component without a
+            // writable journal. A crash here leaves a recognizable transition.
+            using (var journal = File.Open(marker, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                if (PatchEngine.HashStream(journal) != PatchEngine.HashBytes(pending))
+                    throw new IOException("Ha cambiado el registro de pantalla. Se conserva.");
+                if (removing)
+                {
+                    if (PatchEngine.HashBytes(PendingMarker(files, confirmed, index, path)) != PatchEngine.HashBytes(pending))
+                        throw new IOException("Ha cambiado " + files[index].Name + ". Se conserva.");
+                    File.Delete(path);
+                }
+                else
+                {
+                    File.Move(stage, path);
+                    stage = null;
+                    if (PatchEngine.HashBytes(PendingMarker(files, confirmed, index, path)) != PatchEngine.HashBytes(pending))
+                        throw new IOException("No se pudo confirmar " + files[index].Name + ". Se conserva.");
+                }
+            }
+        }
         catch (Exception error)
         {
-            if ((error is IOException || error is UnauthorizedAccessException) &&
+            // Keep the historical lock-retry behavior if file IDs are unavailable.
+            if (removing && !hasIdentity && (error is IOException || error is UnauthorizedAccessException) &&
                 Exists(path) && PatchEngine.HashFile(path) == files[index].Hash)
                 Record(directory, files, next, confirmed);
             throw;
         }
+        if (!removing || hasIdentity) Publish(marker, Marker(files, next), pending);
         return next;
     }
 
@@ -215,7 +318,7 @@ internal static class ScreenCompatibility
         if (!acquired) throw new PatchBusyException();
     }
 
-    private static void Publish(string path, byte[] data, byte[] previous = null)
+    private static string Stage(string path, byte[] data)
     {
         string stage = path + ".syncrash-" + Guid.NewGuid().ToString("N") + ".tmp";
         bool created = false;
@@ -229,6 +332,20 @@ internal static class ScreenCompatibility
             }
             if (PatchEngine.HashFile(stage) != PatchEngine.HashBytes(data))
                 throw new IOException("No coincide el archivo temporal de pantalla.");
+            return stage;
+        }
+        catch
+        {
+            if (created && File.Exists(stage)) File.Delete(stage);
+            throw;
+        }
+    }
+
+    private static void Publish(string path, byte[] data, byte[] previous = null)
+    {
+        string stage = Stage(path, data);
+        try
+        {
             if (previous == null) File.Move(stage, path);
             else
             {
@@ -236,8 +353,9 @@ internal static class ScreenCompatibility
                     throw new IOException("Ha cambiado el registro de pantalla. No se ha sustituido.");
                 File.Replace(stage, path, null);
             }
+            stage = null;
         }
-        finally { if (created && File.Exists(stage)) File.Delete(stage); }
+        finally { if (File.Exists(stage)) File.Delete(stage); }
     }
 
     internal static bool HasEmbeddedScreen()
@@ -379,7 +497,7 @@ internal static class ScreenCompatibility
                 ScreenFile[] previous = detectPrevious == null ? null : detectPrevious(directory);
                 ScreenFile[] installed = previous ?? files;
                 int recorded;
-                int present = InspectFiles(directory, installed, false, out recorded);
+                int present = InspectFiles(directory, installed, false, out recorded, true);
                 if (previous != null)
                 {
                     if (recorded < 0 || !Exists(Path.Combine(directory, MarkerName), true))
@@ -440,7 +558,7 @@ internal static class ScreenCompatibility
             {
                 gameClosed();
                 int recorded;
-                int present = InspectFiles(directory, files, true, out recorded);
+                int present = InspectFiles(directory, files, true, out recorded, true);
                 string marker = Path.Combine(directory, MarkerName);
                 bool patched = patch != null && patch() != PatchStatus.AlreadyInstalled;
                 int currentRecord;

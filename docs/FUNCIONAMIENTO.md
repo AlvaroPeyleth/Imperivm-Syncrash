@@ -89,7 +89,9 @@ Syncrash activa `winmm.dll` al final y la retira primero. Si está registrada y 
 
 El registro `syncrash-screen-installation.txt` identifica los componentes confirmados. Durante una operación, los estados `p0` a `pE` representan el subconjunto confirmado de licencia, perfil, DLL y cargador. Una instalación completa conserva el formato `v1`. No edites ese registro. Si está bloqueado o es de solo lectura, libera el bloqueo antes de reintentar.
 
-Si reaparece un archivo retirado o queda uno escrito sin confirmar, Syncrash se detiene y conserva el archivo. Comprueba su procedencia y guárdalo aparte antes de reintentar. En un registro antiguo `v1` incompleto no se puede distinguir un archivo ajeno idéntico de uno ya instalado.
+Antes de añadir o retirar cada archivo, Syncrash guarda en el registro una línea temporal `pending` con una huella del identificador del archivo en ese volumen, si Windows lo facilita. Al terminar la operación se elimina esa línea. Si el proceso se interrumpe, al volver a aplicar o retirar se comprueban tanto la huella como el contenido antes de reconocer el archivo pendiente. Consultar el estado no cambia el registro.
+
+Si el archivo ha cambiado, si reaparece sin una operación registrada o si falta el identificador que permitiría reconocerlo, Syncrash se detiene y lo conserva. Comprueba su procedencia y guárdalo aparte antes de reintentar. En un registro antiguo `v1` incompleto no se puede distinguir un archivo ajeno idéntico de uno ya instalado.
 
 ### Recuperación de voces
 

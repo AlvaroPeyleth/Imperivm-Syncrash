@@ -133,6 +133,74 @@ internal static partial class SyncrashTests
         }
     }
 
+    // Reconstruct the on-disk states on both sides of each individual move
+    // and deletion. Merely checking a record must never rewrite it.
+    private static void ScreenPendingOperations()
+    {
+        foreach (bool adding in new[] { true, false })
+        foreach (bool completed in new[] { false, true })
+        foreach (bool remove in new[] { false, true })
+        for (int i = 0; i < 4; i++)
+        using (var f = new Fixture())
+        {
+            var files = ScreenFixture();
+            string marker = Path.Combine(f.Root,ScreenCompatibility.MarkerName);
+            string path = Path.Combine(f.Root,files[i].Name);
+            string stage = Path.Combine(f.Root,"in-flight.tmp");
+            int mask = (1 << i) - 1;
+            for (int j = 0; j < i; j++) File.WriteAllBytes(Path.Combine(f.Root,files[j].Name),files[j].Data);
+            string origin = adding ? stage : path;
+            File.WriteAllBytes(origin,files[i].Data);
+            byte[] pending = ScreenCompatibility.PendingMarker(files,mask,i,origin);
+            Assert(Encoding.UTF8.GetString(pending).Contains("\npending "), "file identity not available");
+            File.WriteAllBytes(marker,pending);
+            if (completed)
+            {
+                if (adding) File.Move(stage,path);
+                else File.Delete(path);
+            }
+            Assert(!ScreenCompatibility.Inspect(f.Root,files) && Hex(File.ReadAllBytes(marker)) == Hex(pending),
+                "check modified or completed a pending record");
+            if (!remove)
+            {
+                ScreenCompatibility.Install(f.Root,files,() => f.Apply(),delegate {},null);
+                Assert(ScreenCompatibility.Inspect(f.Root,files), "did not resume publication");
+                Assert(Hex(File.ReadAllBytes(marker)) == Hex(ScreenCompatibility.Marker(files)), "pending record not cleared");
+            }
+            Assert(ScreenCompatibility.Remove(f.Root,files,delegate {},null), "pending removal failed");
+            Assert(!File.Exists(path) && !File.Exists(marker), "incomplete recovery");
+        }
+    }
+
+    private static void ScreenPendingReplacement()
+    {
+        foreach (bool identical in new[] { false, true })
+        using (var f = new Fixture())
+        {
+            var files = ScreenFixture();
+            ScreenCompatibility.Install(f.Root,files,() => f.Apply(),delegate {},null);
+            string marker = Path.Combine(f.Root,ScreenCompatibility.MarkerName);
+            string proxy = Path.Combine(f.Root,files[3].Name);
+            var pending = ScreenCompatibility.PendingMarker(files,15,3,proxy);
+            File.WriteAllBytes(marker,pending);
+            if (identical)
+            {
+                File.Move(proxy,Path.Combine(f.Root,"original.bin"));
+                File.WriteAllBytes(proxy,files[3].Data);
+            }
+            else File.WriteAllText(proxy,"other bytes");
+            string before = PatchEngine.HashFile(proxy);
+            bool patched = false;
+            Throws<IOException>(() => ScreenCompatibility.Install(f.Root,files,delegate {
+                patched = true;
+                return f.Apply();
+            },delegate {},null));
+            Throws<IOException>(() => ScreenCompatibility.Remove(f.Root,files,delegate {},null));
+            Assert(!patched && PatchEngine.HashFile(proxy) == before && Hex(File.ReadAllBytes(marker)) == Hex(pending),
+                "adopted a replacement from a pending record");
+        }
+    }
+
     private static byte[] ScreenPayload(string name)
     {
         using (Stream stream = appAssembly.GetManifestResourceStream("Syncrash.Screen." + name))
@@ -148,7 +216,7 @@ internal static partial class SyncrashTests
     {
         foreach (bool fromSmooth in new[] { false,true })
         foreach (bool toSmooth in new[] { false,true })
-        foreach (bool interrupted in new[] { false,true })
+        for (int interrupted = 0; interrupted < 4; ++interrupted)
         using (var f = new Fixture())
         {
             var old = PriorScreen(fromSmooth);
@@ -159,10 +227,17 @@ internal static partial class SyncrashTests
                 old[i].Data = i >= 2 ? File.ReadAllBytes(Path.Combine(previousDirectory, old[i].Name)) :
                     ScreenPayload(i == 1 && fromSmooth ? "SmoothProfile" : old[i].Name);
             }
-            if (interrupted)
+            if (interrupted == 1)
                 Throws<IOException>(() => ScreenCompatibility.Install(f.Root,old,() => f.Apply(),delegate {},
                     i => { if (i == 3) throw new IOException("previous install interrupted"); }));
             else ScreenCompatibility.Install(f.Root,old,() => f.Apply(),delegate {},null);
+            if (interrupted >= 2)
+            {
+                string proxy = Path.Combine(f.Root,old[3].Name);
+                File.WriteAllBytes(Path.Combine(f.Root,ScreenCompatibility.MarkerName),
+                    ScreenCompatibility.PendingMarker(old,15,3,proxy));
+                if (interrupted == 3) File.Delete(proxy);
+            }
             Assert(ScreenCompatibility.PreviousInstallation(f.Root) != null, "old profile not recognized");
             Assert(ScreenCompatibility.Install(f.Root,next,() => f.Apply(),delegate {},null,
                 ScreenCompatibility.PreviousInstallation), "upgrade not applied");
