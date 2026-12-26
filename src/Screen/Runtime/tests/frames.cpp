@@ -111,9 +111,6 @@ static FARPROC FakeProc(HMODULE, LPCSTR) { return reinterpret_cast<FARPROC>(NewA
 #undef IDirect3DDevice9
 #undef IDirect3D9
 
-#ifdef SYNCRASH_PREVIOUS
-static SyncrashPresenter &Presenter() { static SyncrashPresenter presenter; return presenter; }
-#else
 // The same emulateddc.cpp is compiled into DxWnd. Only its external services
 // are substituted. The retained bitmap, SaveDC/RestoreDC and GDI are real.
 #define SYNCRASH_RUNTIME_TEST 1
@@ -140,15 +137,21 @@ struct dxwCore {
 static HDC pGDIGetDC(HWND) { ++acquired; return GetDC(NULL); }
 static int pGDIReleaseDC(HWND, HDC dc) { ++released; return ReleaseDC(NULL, dc) && !releaseFails; }
 static BOOL pGetClientRect(HWND, RECT *rect) { *rect = RECT{0,0,clientWidth,clientHeight}; return TRUE; }
+static bool UseRetainedForTest = true;
 static BOOL pGDIStretchBlt(HDC,int,int,int,int,HDC src,int,int,int w,int h,DWORD) {
     ++fallbacks;
-    Check(src && w == 2 && h == 2, "fallback source dimensions");
+    Check(src && ((w == 2 && h == 2) || (!UseRetainedForTest && w == clientWidth && h == clientHeight)),
+          "fallback source dimensions");
     return !stretchFails;
 }
 static auto pSelectObject = &SelectObject;
 static auto pDeleteObject = &DeleteObject;
-#include "emulateddc.cpp"
+#ifdef SYNCRASH_PREVIOUS
+static auto pSleep = &Sleep;
 #endif
+#define GetWindowThreadProcessId WindowThread
+#include "emulateddc.cpp"
+#undef GetWindowThreadProcessId
 
 static void Reenter(Callback point) {
     if (point != callback || callbackRan) return;
@@ -173,9 +176,39 @@ static void ReleaseTest(Callback point) {
     callback = None;
 }
 
+static void Classic(int cycles) {
+    UseRetainedForTest = false;
+    Check(WritePrivateProfileStringA("syncrash", "retainedsource", "0", ".\\dxwnd.dxw") != 0, "classic fixture");
+    Check(!UseRetainedSource(), "classic mode selected");
+    for (int i = 0; i < cycles; ++i) {
+        HDC hdc = dxw.AcquireEmulatedDC(window);
+        Check(hdc && GetObjectType(hdc) == OBJ_MEMDC, "classic DC created");
+        Check(SetPixel(hdc,1,1,RGB(34,56,78)) != CLR_INVALID, "classic bitmap drawing");
+        Check(dxw.ReleaseEmulatedDC(window) != 0, "classic draw");
+        dxw.ResetEmulatedDC();
+        Check(!dxw.VirtualHDC && !dxw.VirtualPic, "classic aliases cleared");
+    }
+    GdiFlush();
+}
+static DWORD Objects() { return GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS); }
+
 #ifdef SYNCRASH_PREVIOUS
-int main() {
+int main(int argc, char **) {
     mainThread = GetCurrentThreadId();
+    if (argc > 1) {
+        Classic(1);
+        const DWORD before = Objects();
+        Classic(32);
+        const DWORD after = Objects();
+        printf("BASELINE classic reset: %lu extra GDI objects after 32 cycles\n", after - before);
+        Check(after >= before + 32, "original reset leaked at least one GDI object per cycle");
+        return 0;
+    }
+    HDC pending = dxw.AcquireEmulatedDC(window);
+    Check(pending && GetObjectType(pending) == OBJ_MEMDC, "baseline valid original handle");
+    dxw.ResetEmulatedDC();
+    Check(!GetObjectType(pending), "original reset invalidated a DC still in use");
+    puts("BASELINE display reset invalidates the borrowed HDC before release");
     ReleaseTest(OnDevice);
     Check(retired[0] == 2 && retired[1] == 2 && retired[2] == 1, "expected original duplicate release");
     puts("BASELINE nested device callback: texture=2 device=2 API=1 (mock resources)");
@@ -190,7 +223,10 @@ static void Balanced() {
 static void Acquire() {
     HDC dc = dxw.AcquireEmulatedDC(window);
     Check(dc && dxw.IsVirtual(dc), "retained context");
-    Check(SetPixel(dc, 0, 0, RGB(90, 50, 20)) != CLR_INVALID, "GDI source");
+    Check(SetPixel(dc,0,0,RGB(90,50,20)) != CLR_INVALID &&
+          SetPixel(dc,1,0,RGB(21,51,91)) != CLR_INVALID &&
+          SetPixel(dc,0,1,RGB(22,52,92)) != CLR_INVALID &&
+          SetPixel(dc,1,1,RGB(23,53,93)) != CLR_INVALID, "GDI source");
 }
 static BOOL Frame() { Acquire(); return dxw.ReleaseEmulatedDC(window); }
 static void Clean() {
@@ -218,7 +254,12 @@ static void Recover(Failure fault) {
     Check(Frame() && fallbacks == startFallback+2 && created[2] == attempts, "bounded retry");
     ++now;
     Check(Frame() && fallbacks == startFallback+2 && created[2] == attempts+1, "recover after delay");
-    Check(upload[0] == 20 && upload[1] == 50 && upload[2] == 90 && upload[8] == 0x5a, "RGB and pitch padding");
+    const BYTE bgr[4][3] = {{20,50,90},{91,51,21},{92,52,22},{93,53,23}};
+    for (int i=0; i<4; ++i)
+        Check(!memcmp(upload + (i/2)*16 + (i%2)*4, bgr[i], 3), "two rows copied in BGR order");
+    for (int i=0; i<sizeof(upload); ++i) {
+        if (i%16 >= 8 || i >= 32) Check(upload[i] == 0x5a, "row padding and tail unchanged");
+    }
 }
 static DWORD WINAPI OtherThread(void *) {
     dxw.ResetEmulatedDC();

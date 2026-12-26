@@ -74,8 +74,9 @@ Get-ChildItem -LiteralPath $dll -File | Copy-Item -Destination $native -Force
 Push-Location -LiteralPath $native
 try {
     # Show the callers covered by our DC lifetime tests, including non-final flushes.
-    Get-ChildItem -File -Filter '*.cpp' | Where-Object Name -ne 'emulateddc.cpp' |
-        Select-String -Pattern '\b(Acquire|Release|Reset)EmulatedDC\(' -Context 3,3 |
+    Select-String -LiteralPath 'user32.cpp' -Pattern '\b(Acquire|Release)EmulatedDC\(' -Context 20,16 |
+        ForEach-Object { Write-Host $_.ToString($native) }
+    Select-String -LiteralPath 'dxwcore.hpp' -Pattern '\bVirtual(HDC|Pic|PicRect)\b' |
         ForEach-Object { Write-Host $_.ToString($native) }
     New-Item -ItemType Directory -Path 'syncrash-build' | Out-Null
     $sdk = Join-Path $env:WindowsSdkDir ('Include\' + $env:WindowsSDKVersion)

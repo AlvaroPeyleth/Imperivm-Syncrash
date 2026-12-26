@@ -40,7 +40,9 @@ Al perder el dispositivo o fallar una transferencia, se descarta el estado gráf
 
 En Windows con PowerShell 7, Visual Studio 2022 para C++ x86, Windows SDK y 7-Zip, ejecutar `./scripts/build-game-runtime.ps1 -OutputDirectory <directorio-nuevo>`. Para trabajar sin red se puede añadir `-UpstreamArchive <ruta-al-rar>`. Por defecto, el [script de compilación](../../scripts/build-game-runtime.ps1) verifica el SHA256 de [Syncrash v1.0.10](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/tag/v1.0.10) y extrae únicamente las fuentes de DxWnd de sus recursos, sin ejecutar el aplicador. Comprueba el hash del RAR en ambos casos.
 
-La prueba del SDK intenta crear una ventana oculta y un dispositivo Direct3D 9. Cuando el entorno carece de ese dispositivo se indica `SKIP`. El script compila `bin/winmm.dll` y `bin/dxwnd.dll` por separado de las pruebas, y comprueba su arquitectura y las funciones requeridas. Quedan por validar el reinicio con el contexto de dibujo aún en uso y el primer dibujo desde un hilo auxiliar. La prueba de partida sigue pendiente.
+La prueba del SDK intenta crear una ventana oculta y un dispositivo Direct3D 9. Cuando el entorno carece de ese dispositivo se indica `SKIP`. El script compila `bin/winmm.dll` y `bin/dxwnd.dll` por separado de las pruebas, y comprueba su arquitectura y las funciones requeridas. La [primera compilación completa](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52002285304) pasó las pruebas con Direct3D 9 de Windows, incluidos color, interpolación, estado de coma flotante y seis recreaciones, y verificó las 180 funciones multimedia con nombre y las cinco funciones usadas de DxWnd.
+
+Para comparar la gestión del contexto de dibujo se compila también el archivo `emulateddc.cpp` original con servicios de ventana de prueba. Se comprueba qué sucede al cambiar de modo mientras el juego aún dibuja y se cuentan los objetos GDI en el modo clásico. Los dos perfiles distribuidos usan la superficie persistente. El modo clásico solo se selecciona para el ensayo. La prueba de partida sigue pendiente.
 
 ## Base upstream
 

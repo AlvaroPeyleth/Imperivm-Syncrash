@@ -62,8 +62,16 @@ try {
     # Compare identical callbacks against the bundled code and the overlay.
     $frames = Join-Path $changes 'tests/frames.cpp'
     $graphics = @('/link','user32.lib','gdi32.lib')
-    Invoke-NativeStep cl.exe ($common + @("/I$dll",'/DSYNCRASH_PREVIOUS',$frames,'/Fe:previous.exe') + $graphics)
+    # The original file includes DxWnd declarations. The tests supply their own
+    # small dxwCore implementation and exercise the unmodified drawing code.
+    $stubs = (New-Item -ItemType Directory -Path (Join-Path $out 'test-headers')).FullName
+    foreach ($header in 'dxwnd.h','dxwcore.hpp','syslibs.h','dxhelper.h','resource.h') {
+        New-Item -ItemType File -Path (Join-Path $stubs $header) | Out-Null
+    }
+    Invoke-NativeStep cl.exe ($common + @("/I$stubs","/I$dll",'/DSYNCRASH_PREVIOUS',$frames,'/Fe:previous.exe') + $graphics)
     Invoke-NativeStep (Join-Path $build 'previous.exe')
+    Invoke-NativeStep (Join-Path $build 'previous.exe') @('classic')
+    Copy-Item -LiteralPath (Join-Path $screen 'profiles/dxwnd-smooth.dxw') -Destination 'dxwnd.dxw' -Force
     foreach ($file in @('emulateddc.cpp','syncrash_surface.h','syncrash_presenter.h')) {
         Copy-Item -LiteralPath (Join-Path $changes "dxwnd/$file") -Destination $dll -Force
     }
