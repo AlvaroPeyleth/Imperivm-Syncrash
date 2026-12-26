@@ -30,6 +30,10 @@ Para comprobar la descarga, abre PowerShell en la carpeta donde guardaste el arc
 
 **Límites.** Estas pruebas verifican los archivos y el comportamiento del aplicador. No se inició el juego ni se probaron partidas, reconexión o continuidad multijugador con esta versión. Los [escenarios de sala y emparejamiento](SALIDA_SALA_EXPERIMENTAL.md) conservan su validación histórica. La recuperación de desincronizaciones sigue pendiente.
 
+## Pantalla x86 · Prueba 1 · 27/12/2026
+
+La [versión gráfica de prueba](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/tag/pantalla-x86-2026.12.27-rc.1) se distribuye por separado. Su [ficha de pantalla](../src/Screen/README.md#paquete-de-prueba-x86) identifica el ZIP, sus hashes, el código, las pruebas en dos máquinas Windows y los pasos para usar una copia aislada de Steam sin mods. La descarga de `Syncrash.exe` conserva las bibliotecas originales y el hash de la tabla anterior.
+
 ## Histórico · v1.0.9 · 13/10/2026
 
 Añade dos protecciones online: salida de sala y detención de emparejamiento, con seis protecciones de cierres en total. Conserva LAA, pantalla adaptable y voces. [Funcionamiento, mantenimiento y límites](SALIDA_SALA_EXPERIMENTAL.md).

@@ -4,6 +4,8 @@ Syncrash aplica la protección de cierres y LAA al ejecutable de Imperivm Steam 
 
 **Esta versión es experimental.** La reparación opcional de voces añade WAV sueltos extraídos de los PAK locales y un registro para cambiar de idioma al reaplicar o retirarlos. La [ficha de la versión actual](ENTREGA_ACTUAL.md) detalla archivos, retirada, pruebas y límites.
 
+Las instrucciones de aplicación y retirada de esta página corresponden a v1.0.10. La [prueba gráfica x86](../src/Screen/README.md#paquete-de-prueba-x86) se usa por separado en una copia aislada y tiene su propio procedimiento de retirada.
+
 ## Acceso a archivos
 
 La interfaz busca la instalación Steam y permite elegir `gbr.exe`. No modifica el juego al abrirse. Al aplicar, comprueba EXE y PAK, exige juego cerrado, reconstruye y verifica el resultado antes de sustituir `gbr.exe`. Si el resultado exacto ya está instalado, no lo reescribe.

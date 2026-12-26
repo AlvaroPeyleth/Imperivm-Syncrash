@@ -20,7 +20,7 @@ Los dos ZIP de [Sources](Sources) conservan las fuentes de pantalla del 26/09/20
 
 ### Paquete de prueba x86
 
-**Candidato preparado para publicación independiente** · [Código probado `b2803e6`](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/tree/b2803e6928580822a834b5bce8a0cd3f03dd6584/src/Screen)
+**[Descargar el ZIP de prueba](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/download/pantalla-x86-2026.12.27-rc.1/Syncrash-pantalla-x86-rc1.zip)** · [Versión y suma de comprobación](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/tag/pantalla-x86-2026.12.27-rc.1) · [Código probado `b2803e6`](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/tree/b2803e6928580822a834b5bce8a0cd3f03dd6584/src/Screen)
 
 | Archivo | SHA256 |
 | --- | --- |
@@ -28,11 +28,11 @@ Los dos ZIP de [Sources](Sources) conservan las fuentes de pantalla del 26/09/20
 | `bin/winmm.dll` | `a164cc059cb77321040eef626af9aeb2bf261c80d15bcd628497d36aab7ab34c` |
 | `bin/dxwnd.dll` | `e063b8701d96bdac00b95a7528f7c55d0ddee57ba44aef05f8ff1cadeab282d9` |
 
-El 27/12/2026, [Windows x86](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52024172049/job/160855182054) completó 115 parejas `BeginPaint` y `EndPaint` por perfil, 16 fallos simulados de Direct3D, 500 cambios de tamaño, 400 fotogramas GDI y 1.000 alternancias de foco simuladas. También se ensayaron la pérdida de foco, la minimización y la sustitución de la ventana durante la segunda pasada. La [segunda máquina](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52024172049/job/160855640101) verificó los 26 archivos del manifiesto y reconstruyó ambas DLL con idénticos hashes a partir de las fuentes del paquete. La publicación puntual en la nube queda limitada a este ZIP y su suma, con la etiqueta reservada `pantalla-x86-2026.12.27-rc.1`. El aplicador conserva su descarga.
+El 27/12/2026, [Windows x86](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52024172049/job/160855182054) completó 115 parejas `BeginPaint` y `EndPaint` por perfil, 16 fallos simulados de Direct3D, 500 cambios de tamaño, 400 fotogramas GDI y 1.000 alternancias de foco simuladas. También se ensayaron la pérdida de foco, la minimización y la sustitución de la ventana durante la segunda pasada. La [segunda máquina](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52024172049/job/160855640101) verificó los 26 archivos del manifiesto y reconstruyó ambas DLL con idénticos hashes a partir de las fuentes del paquete. La [comprobación de las descargas públicas](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52024512533/job/160856277639) comparó el ZIP y su suma byte por byte sin iniciar sesión. La descarga principal sigue siendo v1.0.10.
 
 El [flujo de Windows](../../.github/workflows/ci.yml) genera `Syncrash-pantalla-x86`. El ZIP incluye `LEEME.txt`, los cuatro archivos de pantalla en `bin`, sus fuentes correspondientes y licencias en `fuentes` y el manifiesto `SHA256SUMS.txt`. No contiene el instalador, el juego, partidas ni registros de jugadores.
 
-**Solo para una copia aislada de Steam sin mods, con el juego cerrado y sin otra capa de pantalla instalada.** En esa copia, los cuatro archivos de `bin` van juntos al lado de `gbr.exe`. Si ya existe cualquiera de esos nombres, no lo sustituyas. No copies DLL a carpetas de Windows. Para terminar la prueba, cierra el juego y retira la copia de prueba. El aplicador v1.0.10 no gestiona estas bibliotecas experimentales.
+**Solo para una copia aislada de Steam sin mods, con el juego cerrado y sin otra capa de pantalla instalada.** En esa copia, coloca los cuatro archivos de `bin` junto a `gbr.exe`. La prueba de márgenes puede escribir `syncrash-screen-trial.log` en la carpeta de ejecución. Si ya existe cualquiera de esos nombres, no lo sustituyas. No copies DLL a carpetas de Windows. Para terminar la prueba, cierra el juego y retira la copia de prueba. El aplicador v1.0.10 no gestiona estas bibliotecas experimentales.
 
 ### Arranque sin monitor disponible
 

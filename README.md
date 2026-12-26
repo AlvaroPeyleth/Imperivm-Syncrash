@@ -79,6 +79,8 @@ El aplicador contiene las diferencias necesarias, **no el ejecutable completo de
 
 ## Pruebas de estabilidad
 
+**[Pantalla x86 · Prueba 1](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/tag/pantalla-x86-2026.12.27-rc.1)** es una descarga aparte para estudiar cierres y pérdidas de imagen al cambiar de ventana o al fallar Direct3D. Se ha probado en Windows con GDI y Direct3D 9. Falta validarla dentro de una partida. **Usa solo una copia aislada de Steam sin mods** y consulta las [instrucciones, pruebas y hashes](src/Screen/README.md#paquete-de-prueba-x86). No mezcles el ZIP con una instalación gestionada por Syncrash v1.0.10.
+
 Con el juego cerrado, puedes [comprobar las protecciones instaladas](docs/FUNCIONAMIENTO.md#comprobar-las-protecciones) sin cambiar archivos. El diagnóstico distingue las tres comprobaciones de objetos, la retirada de maldición, la salida de sala y la cancelación del emparejamiento.
 
 La [ficha de entrega](docs/ENTREGA_ACTUAL.md) recoge las comprobaciones del aplicador. Queda validar la continuidad en partida, la salida y reentrada en salas y el multijugador. Las pruebas históricas de [menús online](docs/SALIDA_SALA_EXPERIMENTAL.md) y [maldición](docs/MALDICION_EXPERIMENTAL.md) se mantienen con su alcance original.
