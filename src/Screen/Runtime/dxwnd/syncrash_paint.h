@@ -1,4 +1,4 @@
-// Syncrash, 2026-12-26. Integration with DxWnd 2.06.15 user32.cpp, GPL-3.0.
+// Syncrash, 2026-12-27. Integration with DxWnd 2.06.15 user32.cpp, GPL-3.0.
 #pragma once
 
 // A display DC from BeginPaint belongs to Windows until EndPaint. DxWnd
@@ -32,15 +32,15 @@ static HDC SyncrashBorrowPaint(HWND window, PAINTSTRUCT *paint, HDC physical) {
 static bool SyncrashFinishPaint(HWND window, const PAINTSTRUCT *paint, BOOL &result) {
     if (!paint) { result = FALSE; return true; }
     if (!paintCount) return false;
-    if (dxw.IsRealDesktop(window)) window = dxw.GethWnd();
+    const bool desktop = dxw.IsRealDesktop(window);
     for (unsigned i = paintCount; i > 0; --i) {
         const SyncrashPaint entry = paints[i-1];
-        if (entry.window != window || entry.borrowed != paint->hdc) continue;
+        if ((!desktop && entry.window != window) || entry.borrowed != paint->hdc) continue;
         --paintCount;
         for (unsigned j = i-1; j < paintCount; ++j) paints[j] = paints[j+1];
         if (dxw.IsFullScreen()) dxw.HandleFPS();
-        const BOOL drawn = dxw.ReleaseEmulatedDC(window);
-        const BOOL finished = (*pEndPaint)(window, &entry.original);
+        const BOOL drawn = dxw.ReleaseEmulatedDC(entry.window);
+        const BOOL finished = (*pEndPaint)(entry.window, &entry.original);
         result = finished && drawn;
         return true;
     }

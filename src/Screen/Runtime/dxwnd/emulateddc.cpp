@@ -110,17 +110,17 @@ struct ClassicSource {
 };
 static ClassicSource classic;
 
-static void DisposeFrame() {
+static void DisposeFrame(bool keepPixels = false) {
     InterlockedExchange(&resetPending, 0);
     Presenter().Reset();
-    RetainedSource().Reset();
+    if (!keepPixels) RetainedSource().Reset();
     if (!classic.Reset()) InterlockedExchange(&resetPending, 1);
 }
 
 HDC dxwCore::AcquireEmulatedDC(HWND hwnd)
 {
     FrameScope frame;
-    if (!frame.Active() || !OwnsResources()) return NULL;
+    if (!frame.Active() || !hwnd || hwnd != dxw.GethWnd() || !OwnsResources()) return NULL;
     if (drawing.depth) {
         if (ResetRequested() || !drawing.Matches(hwnd) || drawing.depth == UINT_MAX) return NULL;
         ++drawing.depth;
@@ -129,7 +129,9 @@ HDC dxwCore::AcquireEmulatedDC(HWND hwnd)
     if (ResetRequested()) {
         VirtualHDC = NULL;
         VirtualPic = NULL;
-        DisposeFrame();
+        // The next partial update still needs undamaged pixels. Ensure will
+        // discard the DIB if the primary window or source dimensions changed.
+        DisposeFrame(true);
         if (ResetRequested()) return NULL;
     }
 
@@ -208,6 +210,8 @@ BOOL dxwCore::ReleaseEmulatedDC(HWND hwnd)
 {
     FrameScope frame;
     if (!frame.Active() || !drawing.Matches(hwnd) || !OwnsResources()) return FALSE;
+    if (hwnd != dxw.GethWnd() || dxw.GDIEmulationMode != GDIMODE_EMULATED)
+        InterlockedExchange(&resetPending, 1);
     if (--drawing.depth) return TRUE;
     BOOL drawn = PresentFrame(hwnd, VirtualHDC, (HBITMAP)VirtualPic, VirtualPicRect);
     if (drawing.temporary) {
@@ -224,9 +228,6 @@ bool SyncrashFinishDC(HWND window, HDC dc, BOOL &result) {
     if (!dc || inFrameCall || InterlockedCompareExchange(&frameOwner, 0, 0) !=
         static_cast<LONG>(GetCurrentThreadId()) || !drawing.depth || dc != dxw.VirtualHDC) return false;
     if (window != drawing.window && !dxw.IsRealDesktop(window)) return false;
-    if (dxw.GDIEmulationMode != GDIMODE_EMULATED ||
-        (window != drawing.window && dxw.GethWnd() != drawing.window))
-        InterlockedExchange(&resetPending, 1);
     result = dxw.ReleaseEmulatedDC(drawing.window);
     return true;
 }

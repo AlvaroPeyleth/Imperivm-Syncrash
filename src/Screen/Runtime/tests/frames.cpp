@@ -26,6 +26,7 @@ static bool callbackRan, wrongWindowThread, stretchFails, releaseFails;
 static DWORD now = 100, mainThread;
 static unsigned created[3], retired[3], lockCount, unlockCount, scenes, ends, presents, fallbacks, acquired, released;
 static HWND window = reinterpret_cast<HWND>(1);
+static HWND primary = window;
 static int clientWidth = 6, clientHeight = 4;
 static BYTE upload[128];
 static void Reenter(Callback point);
@@ -127,7 +128,7 @@ struct dxwCore {
     DWORD dwFlags15;
     int GDIEmulationMode;
     bool IsRealDesktop(HWND hwnd) { return !hwnd; }
-    HWND GethWnd() { return window; }
+    HWND GethWnd() { return primary; }
     int GetScreenWidth() { return 2; }
     int GetScreenHeight() { return 2; }
     void UnmapClient(RECT *) {}
@@ -338,8 +339,10 @@ static void BorrowedDC() {
         SetPixel(dc,1,0,RGB(8,19,23)) != CLR_INVALID, "borrowed DC survives reset");
     Check(!dxw.ReleaseEmulatedDC(window), "discard invalidated frame on final release");
     Check(!dxw.ReleaseEmulatedDC(window), "duplicate release rejected");
+    primary = second;
     Check(dxw.AcquireEmulatedDC(second) && dxw.ReleaseEmulatedDC(second), "rebuild for new window");
     Check(!ResetRequested(), "reset drained");
+    primary = window;
     Check(Frame(), "return to first window");
     Clean();
 }

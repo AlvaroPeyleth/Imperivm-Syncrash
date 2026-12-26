@@ -24,7 +24,8 @@ struct dxwCore {
     int GDIEmulationMode;
     bool fullscreen;
     bool IsRealDesktop(HWND hwnd) { return !hwnd; }
-    HWND GethWnd() { return NULL; }
+    HWND primary;
+    HWND GethWnd() { return primary; }
     bool IsFullScreen() { return fullscreen; }
     void HandleFPS() {}
     int GetScreenWidth() { return 64; }
@@ -60,30 +61,23 @@ static bool invalidate, painting, contend;
 // owner, but must never win the drawing scope while a DC is outstanding.
 struct Race {
     HANDLE ready, done, worker;
+    bool reset;
 };
 static DWORD WINAPI RequestReset(void *data) {
     Race &race = *static_cast<Race *>(data);
-    dxw.ResetEmulatedDC();
+    if (race.reset) dxw.ResetEmulatedDC();
     FrameScope contender;
     if (!SetEvent(race.ready) || WaitForSingleObject(race.done, 5000) != WAIT_OBJECT_0) return 2;
     return contender.Active() ? 1 : 0;
 }
-static void StartReset(Race &race) {
+static void StartContention(Race &race, bool reset = true) {
+    race.reset = reset;
     race.ready = CreateEventW(NULL,TRUE,FALSE,NULL);
     race.done = CreateEventW(NULL,TRUE,FALSE,NULL);
     Check(race.ready && race.done, "create rendezvous");
     race.worker = CreateThread(NULL,0,RequestReset,&race,0,NULL);
     Check(race.worker && WaitForSingleObject(race.ready,5000) == WAIT_OBJECT_0 &&
-        ResetRequested(), "reset queued by worker");
-}
-static void CompleteReset(Race &race) {
-    DWORD result = 2;
-    Check(SetEvent(race.done) && WaitForSingleObject(race.worker,5000) == WAIT_OBJECT_0 &&
-          GetExitCodeThread(race.worker,&result), "worker completed");
-    CloseHandle(race.worker);
-    CloseHandle(race.ready);
-    CloseHandle(race.done);
-    Check(result == 0 && !drawing.depth && !paintCount, "owner returned DC during contention");
+        ResetRequested() == reset, "worker reached drawing scope");
 }
 static BOOL pEndPaint(HWND window, const PAINTSTRUCT *paint) {
     Check(paintDepth && !memcmp(&expected[paintDepth-1],paint,sizeof(*paint)), "original Windows paint data");
@@ -92,6 +86,16 @@ static BOOL pEndPaint(HWND window, const PAINTSTRUCT *paint) {
     return TRUE;
 }
 #include "syncrash_paint.h"
+
+static void FinishContention(Race &race) {
+    DWORD result = 2;
+    Check(SetEvent(race.done) && WaitForSingleObject(race.worker,5000) == WAIT_OBJECT_0 &&
+          GetExitCodeThread(race.worker,&result), "worker completed");
+    CloseHandle(race.worker);
+    CloseHandle(race.ready);
+    CloseHandle(race.done);
+    Check(result == 0 && !drawing.depth && !paintCount, "owner returned DC during contention");
+}
 
 static void PaintWindow(HWND window) {
     Check(paintDepth < _countof(expected), "bounded nesting");
@@ -106,12 +110,14 @@ static void PaintWindow(HWND window) {
     const bool interrupted = invalidate && paintDepth > 1;
     Check(dc && dc == ps.hdc && borrowed == (!overflow && !interrupted), "safe paint fallback");
     if (borrowed) {
+        if (paintDepth == 1 && begins > 1)
+            Check(GetPixel(dc,1,1) == RGB(14,32,55), "partial paint keeps pixels across reset");
         ps.rcPaint.left = 2345; // The game can modify its copy.
         Check(SetPixel(dc,1,1,RGB(14,32,55)) != CLR_INVALID, "paint into borrowed context");
     }
     Race race = {};
     if (invalidate && paintDepth == 1) {
-        if (contend) StartReset(race);
+        if (contend) StartContention(race);
         else dxw.ResetEmulatedDC();
     }
     if (paintDepth < targetDepth) SendMessageW(window,WM_PAINT,0,0);
@@ -119,7 +125,7 @@ static void PaintWindow(HWND window) {
     BOOL result = FALSE;
     if (invalidate && paintDepth == 1) dxw.fullscreen = false;
     bool handled = SyncrashFinishPaint(window,&ps,result);
-    if (race.worker) CompleteReset(race);
+    if (race.worker) FinishContention(race);
     Check(handled == borrowed, "only finish a tracked paint");
     if (!handled) {
         ++physicalOnly;
@@ -146,6 +152,14 @@ static void PaintTrials(HWND window) {
 }
 
 static LRESULT CALLBACK TestWindow(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
+    if (message == WM_PAINT && hwnd != dxw.primary) {
+        PAINTSTRUCT ps = {};
+        HDC hdc = BeginPaint(hwnd,&ps);
+        Check(hdc && SyncrashBorrowPaint(hwnd,&ps,hdc) == hdc, "physical DC for secondary window");
+        BOOL result = FALSE;
+        Check(!SyncrashFinishPaint(hwnd,&ps,result) && EndPaint(hwnd,&ps), "secondary paint completed");
+        return 17;
+    }
     if (message == WM_PAINT && painting) { PaintWindow(hwnd); return 0; }
     if (message == WM_APP + 1) {
         ++resets;
@@ -166,6 +180,34 @@ static void Draw(HWND window, bool expectDevice) {
     Check(GetPixel(hdc,63,47) == RGB(33,6,103), "source survives presentation");
 }
 
+static DWORD WINAPI SecondaryWindow(void *) {
+    HWND other = CreateWindowExW(WS_EX_TOOLWINDOW,L"SyncrashOffscreenTest",L"",WS_POPUP,
+        0,0,40,30,NULL,NULL,GetModuleHandleW(NULL),NULL);
+    Check(other && !dxw.AcquireEmulatedDC(other), "secondary window cannot claim retained DC");
+    Check(InvalidateRect(other,NULL,FALSE) && SendMessageW(other,WM_PAINT,0,0) == 17,
+          "secondary WM_PAINT");
+    Check(DestroyWindow(other) != FALSE, "destroy secondary window");
+    return 0;
+}
+static void TestSecondary(HWND window, bool expectDevice) {
+    HANDLE other = CreateThread(NULL,0,SecondaryWindow,NULL,0,NULL);
+    DWORD code = 1;
+    Check(other && WaitForSingleObject(other,5000) == WAIT_OBJECT_0 && GetExitCodeThread(other,&code) &&
+        code == 0, "secondary thread drew first");
+    CloseHandle(other);
+    Draw(window,expectDevice);
+    HBITMAP image = dxw.VirtualPic;
+    SecondaryWindow(NULL);
+    HDC dc = dxw.AcquireEmulatedDC(window);
+    Check(dc && dxw.VirtualPic == image && GetPixel(dc,63,47) == RGB(33,6,103),
+          "main image retained after second window");
+    Race race = {};
+    StartContention(race,false);
+    Check(dxw.ReleaseEmulatedDC(window), "unrelated contention cannot suppress a frame");
+    FinishContention(race);
+    puts("PASS secondary window first, main/secondary/main partial drawing and competing acquire");
+}
+
 static void ModeChange(HWND window, bool expectDevice) {
     for (int i=0; i<3; ++i) {
         HDC hdc = dxw.AcquireEmulatedDC(window);
@@ -173,12 +215,14 @@ static void ModeChange(HWND window, bool expectDevice) {
         BOOL result = FALSE;
         Check(!SyncrashFinishDC(window,NULL,result) && drawing.depth == 2, "ignore unrelated release");
         Race race = {};
-        if (i == 0) StartReset(race);
+        if (i == 0) StartContention(race);
         if (i == 1) dxw.GDIEmulationMode = 0;
+        if (i == 2) dxw.primary = NULL;
         HWND returned = i == 2 ? NULL : window;
         Check(SyncrashFinishDC(returned,hdc,result) && result && drawing.depth == 1, "return inner loan");
         Check(SyncrashFinishDC(returned,hdc,result) && !result && !drawing.depth, "return invalidated outer loan");
-        if (race.worker) CompleteReset(race);
+        if (race.worker) FinishContention(race);
+        dxw.primary = window;
         dxw.GDIEmulationMode = GDIMODE_EMULATED;
         Check(ResetRequested() && !SyncrashFinishDC(window,hdc,result), "no duplicate after switch");
         Draw(window,expectDevice);
@@ -204,6 +248,8 @@ int main(int argc, char **) {
         HWND window = CreateWindowExW(WS_EX_TOOLWINDOW,wc.lpszClassName,L"",WS_POPUP,
             0,0,128,96,NULL,NULL,wc.hInstance,NULL);
         Check(window && !IsWindowVisible(window), "hidden window");
+        dxw.primary = window;
+        if (!pass) TestSecondary(window,expectDevice);
         for (int i=0; i<8; ++i) {
             Check(SetWindowPos(window,NULL,0,0,128+i,96+i,SWP_NOACTIVATE|SWP_NOZORDER) != 0, "resize");
             Draw(window,expectDevice);
@@ -222,6 +268,7 @@ int main(int argc, char **) {
         dxw.ResetEmulatedDC();
         Check(!dxw.VirtualHDC && !dxw.VirtualPic, "release resources before window destruction");
         Check(DestroyWindow(window) != 0, "window destruction");
+        dxw.primary = NULL;
     }
     Check(UnregisterClassW(wc.lpszClassName,wc.hInstance) && resets == 16, "window teardown");
     _controlfp_s(&final,0,0);

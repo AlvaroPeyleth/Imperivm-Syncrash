@@ -55,6 +55,8 @@ function Set-EmulatedPaint([string]$Source) {
     $lines = [regex]::Split($raw, '(?<=\n)')
     $eol = if ($raw.Contains("`r`n")) { "`r`n" } else { "`n" }
     # All numbers below refer to the unchanged, hash-checked 2.06.15 source.
+    # Secondary windows keep their own OS DC. They must not replace the game image.
+    $lines[4749-1] = '            ret = lochwnd && lochwnd != dxw.GethWnd() ? (*pGDIGetDC)(lochwnd) : dxw.AcquireEmulatedDC(lochwnd);' + $eol
     # Close a loan even after a change of mode, before raw DC handling.
     $lines[4827-1] = '    extern bool SyncrashFinishDC(HWND, HDC, BOOL &);' + $eol +
         '    if (SyncrashFinishDC(hwnd, hDC, res)) return res;' + $eol
