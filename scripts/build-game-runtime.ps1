@@ -55,6 +55,9 @@ function Set-EmulatedPaint([string]$Source) {
     $lines = [regex]::Split($raw, '(?<=\n)')
     $eol = if ($raw.Contains("`r`n")) { "`r`n" } else { "`n" }
     # All numbers below refer to the unchanged, hash-checked 2.06.15 source.
+    # Close a loan even after a change of mode, before raw DC handling.
+    $lines[4827-1] = '    extern bool SyncrashFinishDC(HWND, HDC, BOOL &);' + $eol +
+        '    if (SyncrashFinishDC(hwnd, hDC, res)) return res;' + $eol
     # A ReleaseDC for a different handle must not end the game's live draw.
     $lines[4843-1] = '            res = dxw.IsVirtual(hDC) ? dxw.ReleaseEmulatedDC(hwnd) : (*pGDIReleaseDC)(hwnd, hDC);' + $eol
     $lines[4858-1] = '#include "syncrash_paint.h"' + $eol + $lines[4858-1]

@@ -1,4 +1,4 @@
-// Syncrash, 2026-12-26. Integration test of the DxWnd overlay, GPL-3.0.
+// Syncrash, 2026-12-27. Integration test of the DxWnd overlay, GPL-3.0.
 // No game or driver substitutes. Draw only into a hidden test window.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -53,7 +53,38 @@ static BOOL pGDIStretchBlt(HDC target,int x,int y,int width,int height,
 // The window procedure only receives private, synchronous test messages.
 static unsigned paintDepth, targetDepth, begins, finishes, physicalOnly;
 static PAINTSTRUCT expected[12];
-static bool invalidate, painting;
+static bool invalidate, painting, contend;
+
+// Hold a second thread at the critical interleaving, without adding waits
+// or test branches to the drawing code. A foreign reset may signal the
+// owner, but must never win the drawing scope while a DC is outstanding.
+struct Race {
+    HANDLE ready, done, worker;
+};
+static DWORD WINAPI RequestReset(void *data) {
+    Race &race = *static_cast<Race *>(data);
+    dxw.ResetEmulatedDC();
+    FrameScope contender;
+    if (!SetEvent(race.ready) || WaitForSingleObject(race.done, 5000) != WAIT_OBJECT_0) return 2;
+    return contender.Active() ? 1 : 0;
+}
+static void StartReset(Race &race) {
+    race.ready = CreateEventW(NULL,TRUE,FALSE,NULL);
+    race.done = CreateEventW(NULL,TRUE,FALSE,NULL);
+    Check(race.ready && race.done, "create rendezvous");
+    race.worker = CreateThread(NULL,0,RequestReset,&race,0,NULL);
+    Check(race.worker && WaitForSingleObject(race.ready,5000) == WAIT_OBJECT_0 &&
+        ResetRequested(), "reset queued by worker");
+}
+static void CompleteReset(Race &race) {
+    DWORD result = 2;
+    Check(SetEvent(race.done) && WaitForSingleObject(race.worker,5000) == WAIT_OBJECT_0 &&
+          GetExitCodeThread(race.worker,&result), "worker completed");
+    CloseHandle(race.worker);
+    CloseHandle(race.ready);
+    CloseHandle(race.done);
+    Check(result == 0 && !drawing.depth && !paintCount, "owner returned DC during contention");
+}
 static BOOL pEndPaint(HWND window, const PAINTSTRUCT *paint) {
     Check(paintDepth && !memcmp(&expected[paintDepth-1],paint,sizeof(*paint)), "original Windows paint data");
     Check(EndPaint(window,paint) != FALSE, "OS EndPaint");
@@ -78,12 +109,17 @@ static void PaintWindow(HWND window) {
         ps.rcPaint.left = 2345; // The game can modify its copy.
         Check(SetPixel(dc,1,1,RGB(14,32,55)) != CLR_INVALID, "paint into borrowed context");
     }
-    if (invalidate && paintDepth == 1) dxw.ResetEmulatedDC();
+    Race race = {};
+    if (invalidate && paintDepth == 1) {
+        if (contend) StartReset(race);
+        else dxw.ResetEmulatedDC();
+    }
     if (paintDepth < targetDepth) SendMessageW(window,WM_PAINT,0,0);
     if (borrowed) Check(GetPixel(dc,1,1) == RGB(14,32,55), "live paint after nesting");
     BOOL result = FALSE;
     if (invalidate && paintDepth == 1) dxw.fullscreen = false;
     bool handled = SyncrashFinishPaint(window,&ps,result);
+    if (race.worker) CompleteReset(race);
     Check(handled == borrowed, "only finish a tracked paint");
     if (!handled) {
         ++physicalOnly;
@@ -96,16 +132,17 @@ static void PaintWindow(HWND window) {
 
 static void PaintTrials(HWND window) {
     painting = true;
-    for (unsigned i=0; i<102; ++i) {
-        targetDepth = (i == 100) ? 10 : (i == 101) ? 2 : 1;
-        invalidate = i == 101;
+    for (unsigned i=0; i<104; ++i) {
+        contend = i == 102;
+        invalidate = (i == 101 || contend);
+        targetDepth = (i == 100) ? 10 : invalidate ? 2 : 1;
         Check(InvalidateRect(window,NULL,FALSE) != 0, "test paint request");
         SendMessageW(window,WM_PAINT,0,0);
         Check(!paintDepth && !paintCount && !drawing.depth && begins == finishes, "balanced paint");
     }
     painting = invalidate = false;
-    Check(begins == 112 && physicalOnly == 3, "all paint branches exercised");
-    printf("PASS %u Win32 BeginPaint/EndPaint pairs, nested depth 10, reset during paint, original HDC restored\n",finishes);
+    Check(begins == 115 && physicalOnly == 4, "all paint branches exercised");
+    printf("PASS %u Win32 BeginPaint/EndPaint pairs, nested depth 10, same-thread and concurrent reset, original HDC restored\n",finishes);
 }
 
 static LRESULT CALLBACK TestWindow(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
@@ -127,6 +164,27 @@ static void Draw(HWND window, bool expectDevice) {
     Check(dxw.ReleaseEmulatedDC(window) != 0, "present to hidden window");
     Check(copies == before + (expectDevice ? 0 : 1), "expected rendering path");
     Check(GetPixel(hdc,63,47) == RGB(33,6,103), "source survives presentation");
+}
+
+static void ModeChange(HWND window, bool expectDevice) {
+    for (int i=0; i<3; ++i) {
+        HDC hdc = dxw.AcquireEmulatedDC(window);
+        Check(hdc && dxw.AcquireEmulatedDC(window) == hdc, "two loans before mode switch");
+        BOOL result = FALSE;
+        Check(!SyncrashFinishDC(window,NULL,result) && drawing.depth == 2, "ignore unrelated release");
+        Race race = {};
+        if (i == 0) StartReset(race);
+        if (i == 1) dxw.GDIEmulationMode = 0;
+        HWND returned = i == 2 ? NULL : window;
+        Check(SyncrashFinishDC(returned,hdc,result) && result && drawing.depth == 1, "return inner loan");
+        Check(SyncrashFinishDC(returned,hdc,result) && !result && !drawing.depth, "return invalidated outer loan");
+        if (race.worker) CompleteReset(race);
+        dxw.GDIEmulationMode = GDIMODE_EMULATED;
+        Check(ResetRequested() && !SyncrashFinishDC(window,hdc,result), "no duplicate after switch");
+        Draw(window,expectDevice);
+        Check(!ResetRequested(), "rendering recovered after mode switch");
+    }
+    puts("PASS owner release during competing reset, changed rendering mode and remapped desktop");
 }
 
 int main(int argc, char **) {
@@ -157,7 +215,10 @@ int main(int argc, char **) {
             Check(!dxw.ReleaseEmulatedDC(window), "discard invalidated frame");
             Draw(window,expectDevice);
         }
-        if (pass == 1) PaintTrials(window);
+        if (pass == 1) {
+            PaintTrials(window);
+            ModeChange(window,expectDevice);
+        }
         dxw.ResetEmulatedDC();
         Check(!dxw.VirtualHDC && !dxw.VirtualPic, "release resources before window destruction");
         Check(DestroyWindow(window) != 0, "window destruction");
@@ -165,7 +226,7 @@ int main(int argc, char **) {
     Check(UnregisterClassW(wc.lpszClassName,wc.hInstance) && resets == 16, "window teardown");
     _controlfp_s(&final,0,0);
     Check(initial == final, "game floating point state");
-    printf("PASS %s, 2 hidden Win32 windows, 16 callback resets, 32 frames, FPU preserved\n",
+    printf("PASS %s, 2 hidden Win32 windows, 16 callback resets, 32 resize frames, FPU preserved\n",
            expectDevice ? "Direct3D 9" : (smooth ? "Direct3D unavailable / GDI fallback" : "native GDI"));
     return 0;
 }

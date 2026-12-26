@@ -1,4 +1,4 @@
-// Syncrash, 2026-12-26. Based on the bundled DxWnd 2.06.15 GDI presenter, GPL-3.0.
+// Syncrash, 2026-12-27. Based on the bundled DxWnd 2.06.15 GDI presenter, GPL-3.0.
 #ifndef SYNCRASH_RUNTIME_TEST
 #define _CRT_SECURE_NO_WARNINGS
 #define _COMPONENT "dxwCore"
@@ -27,17 +27,7 @@ static int RetainedFilterMode() {
 // DxWnd uses one retained bitmap for the whole process. Direct3D can send
 // window messages while creating, presenting or releasing a device. Never
 // block inside such a callback, and never dispose the bitmap under a copy.
-static volatile LONG frameBusy;
 static volatile LONG resetPending;
-class FrameScope {
-    bool entered;
-    FrameScope(const FrameScope &) = delete;
-    FrameScope &operator=(const FrameScope &) = delete;
-public:
-    FrameScope() : entered(InterlockedCompareExchange(&frameBusy, 1, 0) == 0) {}
-    ~FrameScope() { if (entered) InterlockedExchange(&frameBusy, 0); }
-    bool Active() const { return entered; }
-};
 static bool ResetRequested() {
     return InterlockedCompareExchange(&resetPending, 0, 0) != 0;
 }
@@ -66,6 +56,32 @@ struct DrawingUse {
     }
 };
 static DrawingUse drawing;
+
+// An individual call can be reentered by a driver. A returned DC can also
+// be borrowed across calls. Keep the owner reserved until its last return,
+// so a competing reset cannot make the owner lose that return. Foreign
+// threads only set resetPending and never wait for the owner.
+static volatile LONG frameOwner;
+static thread_local bool inFrameCall;
+class FrameScope {
+    bool entered;
+    FrameScope(const FrameScope &) = delete;
+    FrameScope &operator=(const FrameScope &) = delete;
+public:
+    FrameScope() : entered(false) {
+        if (inFrameCall) return;
+        const LONG self = static_cast<LONG>(GetCurrentThreadId());
+        const LONG previous = InterlockedCompareExchange(&frameOwner, self, 0);
+        if (previous && previous != self) return;
+        inFrameCall = entered = true;
+    }
+    ~FrameScope() {
+        if (!entered) return;
+        if (!drawing.depth) InterlockedExchange(&frameOwner, 0);
+        inFrameCall = false;
+    }
+    bool Active() const { return entered; }
+};
 
 // The classic profile owns a memory DC and a bitmap, separate from the DIB.
 // Delete the DC before its selected bitmap. Keep failed deletes for a later
@@ -200,6 +216,19 @@ BOOL dxwCore::ReleaseEmulatedDC(HWND hwnd)
         DisposeFrame();
     }
     return drawn;
+}
+
+// Route a DC by its outstanding loan before consulting the current rendering
+// mode. A mode change or remapped desktop must not strand the old window's DC.
+bool SyncrashFinishDC(HWND window, HDC dc, BOOL &result) {
+    if (!dc || inFrameCall || InterlockedCompareExchange(&frameOwner, 0, 0) !=
+        static_cast<LONG>(GetCurrentThreadId()) || !drawing.depth || dc != dxw.VirtualHDC) return false;
+    if (window != drawing.window && !dxw.IsRealDesktop(window)) return false;
+    if (dxw.GDIEmulationMode != GDIMODE_EMULATED ||
+        (window != drawing.window && dxw.GethWnd() != drawing.window))
+        InterlockedExchange(&resetPending, 1);
+    result = dxw.ReleaseEmulatedDC(drawing.window);
+    return true;
 }
 
 void dxwCore::ResetEmulatedDC()

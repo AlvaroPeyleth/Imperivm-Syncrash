@@ -126,6 +126,8 @@ struct dxwCore {
     RECT VirtualPicRect;
     DWORD dwFlags15;
     int GDIEmulationMode;
+    bool IsRealDesktop(HWND hwnd) { return !hwnd; }
+    HWND GethWnd() { return window; }
     int GetScreenWidth() { return 2; }
     int GetScreenHeight() { return 2; }
     void UnmapClient(RECT *) {}
