@@ -18,9 +18,9 @@ las fuentes incrustadas y verificadas en el EXE.
 - `LICENSE` y `PROVENANCE.txt`: GPL y procedencia del componente nativo,
   independientes de la licencia MIT del aplicador C#.
 
-## Estabilidad durante el juego · 26/12/2026
+## Estabilidad durante el juego
 
-**Código experimental en evaluación.** La descarga v1.0.10 conserva sus componentes y hashes originales. Los archivos de [Runtime](Runtime) se superponen a las fuentes de los ZIP para construir la variante de prueba. Se mantiene la licencia [GPL de DxWnd](LICENSE). No se cambia `gbr.exe`, el instalador, las partidas ni los recursos de Imperivm.
+**26/12/2026 · Código experimental en evaluación.** La descarga v1.0.10 conserva sus componentes y hashes originales. Los archivos de [Runtime](Runtime) se superponen a las fuentes de los ZIP para construir la variante de prueba. Se mantiene la licencia [GPL de DxWnd](LICENSE). No se cambia `gbr.exe`, el instalador, las partidas ni los recursos de Imperivm.
 
 ### Arranque sin monitor disponible
 
@@ -34,7 +34,13 @@ El [presentador](Runtime/dxwnd/syncrash_presenter.h) desvincula las referencias 
 
 Al perder el dispositivo o fallar una transferencia, se descarta el estado gráfico fallido, se intenta presentar la imagen original por GDI y se espera un segundo antes de volver a probar la GPU. Se mantienen los píxeles internos y las opciones de la partida. Se comprueba el espacio de cada fila antes de copiar y se libera cada bloqueo adquirido.
 
-[El ensayo de fotogramas](Runtime/tests/frames.cpp) compara la misma secuencia de liberación con las fuentes de v1.0.10 y con el código en desarrollo. Utiliza mapas de bits GDI reales y dobles de Direct3D con fallos controlados. La prueba interactiva de GPU requiere un escritorio y un dispositivo real. No se ha atribuido a este mecanismo un cierre de partida concreto.
+[El ensayo de fotogramas](Runtime/tests/frames.cpp) compara la misma secuencia de liberación con las fuentes de v1.0.10 y con el código en desarrollo. Utiliza mapas de bits GDI reales y dobles de Direct3D con fallos controlados. [La ejecución del 26/12](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52001609372) reprodujo dos liberaciones de la misma textura y del dispositivo en la versión anterior frente a una por recurso con el cambio. Pasaron 16 fallos simulados, 500 cambios de tamaño y 400 fotogramas GDI. No se ha atribuido a este mecanismo un cierre de partida concreto.
+
+### Compilar y comprobar la variante
+
+En Windows con PowerShell 7, Visual Studio 2022 para C++ x86, Windows SDK y 7-Zip, ejecutar `./scripts/build-game-runtime.ps1 -OutputDirectory <directorio-nuevo>`. Para trabajar sin red se puede añadir `-UpstreamArchive <ruta-al-rar>`. Por defecto, el [script de compilación](../../scripts/build-game-runtime.ps1) verifica el SHA256 de [Syncrash v1.0.10](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/tag/v1.0.10) y extrae únicamente las fuentes de DxWnd de sus recursos, sin ejecutar el aplicador. Comprueba el hash del RAR en ambos casos.
+
+La prueba del SDK intenta crear una ventana oculta y un dispositivo Direct3D 9. Cuando el entorno carece de ese dispositivo se indica `SKIP`. El script compila `bin/winmm.dll` y `bin/dxwnd.dll` por separado de las pruebas, y comprueba su arquitectura y las funciones requeridas. Quedan por validar el reinicio con el contexto de dibujo aún en uso y el primer dibujo desde un hilo auxiliar. La prueba de partida sigue pendiente.
 
 ## Base upstream
 

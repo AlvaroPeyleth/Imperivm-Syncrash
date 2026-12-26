@@ -29,6 +29,7 @@ if ($env:VSCMD_ARG_TGT_ARCH -ne 'x86') { throw 'Se necesita el compilador x86.' 
 $proxyZip = Join-Path $screen 'Sources/proxy-source.zip'
 Confirm-SourceHash $proxyZip '9ff1a14853c56f5d97102486e844e5e7184b9077b857c10f0e715a990d60f2d8'
 $build = (New-Item -ItemType Directory -Path (Join-Path $out 'build')).FullName
+$bin = (New-Item -ItemType Directory -Path (Join-Path $out 'bin')).FullName
 $proxy = Join-Path $out 'proxy'
 Expand-Archive -LiteralPath $proxyZip -DestinationPath $proxy
 $src = Join-Path $proxy 'source'
@@ -54,9 +55,9 @@ try {
     $sources = 'winmm.cpp','init.cpp','presentation.cpp','adaptive_screen.cpp','black_borders.cpp' |
         ForEach-Object { Join-Path $src $_ }
     Invoke-NativeStep cl.exe ($common + @('/LD','/DWIN32','/D_WINDOWS',"/I$src") + $sources +
-        @('/link',"/DEF:$src\winmm.def",'/OUT:winmm.dll','/MACHINE:X86','/DYNAMICBASE','/NXCOMPAT',
+        @('/link',"/DEF:$src\winmm.def","/OUT:$bin\winmm.dll",'/Brepro','/MACHINE:X86','/DYNAMICBASE','/NXCOMPAT',
             'user32.lib','gdi32.lib','ole32.lib','uuid.lib'))
-    Get-FileHash -LiteralPath 'winmm.dll' -Algorithm SHA256 | Format-List
+    Get-FileHash -LiteralPath (Join-Path $bin 'winmm.dll') -Algorithm SHA256 | Format-List
 
     # Compare identical callbacks against the bundled code and the overlay.
     $frames = Join-Path $changes 'tests/frames.cpp'
@@ -70,9 +71,18 @@ try {
     Invoke-NativeStep (Join-Path $build 'frames.exe')
     Invoke-NativeStep cl.exe ($common + @((Join-Path $dx 'surface-tests.cpp'),'/Fe:surface.exe') + $graphics)
     Invoke-NativeStep (Join-Path $build 'surface.exe')
-    # Also type-check the implementation with the actual SDK interfaces.
+    # Exercise the actual SDK when the Windows session can create a D3D9 device.
     Invoke-NativeStep cl.exe ($common + @((Join-Path $dx 'presenter-tests.cpp'),'/Fe:presenter.exe') + $graphics)
-
+    $probe = & (Join-Path $build 'presenter.exe') 2>&1 | ForEach-Object { "$_" }
+    $code = $LASTEXITCODE
+    $probe | Write-Host
+    if ($code -eq 1 -and $probe -contains 'FAIL 1:1 device' -and
+        ($probe -match '^Device creation HRESULT=(8876086a|88760868|80004002)$')) {
+        Write-Host 'SKIP D3D9 unavailable on this desktop. Only the simulated device path is covered.'
+        $global:LASTEXITCODE = 0
+    } elseif ($code -ne 0) {
+        throw "Falló la prueba Direct3D 9 con código $code"
+    }
 } finally {
     Pop-Location
 }

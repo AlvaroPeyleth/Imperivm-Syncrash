@@ -2,7 +2,7 @@
 
 ## En desarrollo · 26 de diciembre de 2026
 
-- [Pantalla durante el juego](src/Screen/README.md#estabilidad-durante-el-juego--26122026). Si no se puede determinar la posición del monitor principal, el componente experimental deja que Imperivm continúe con su pantalla original. La descarga de v1.0.10 sigue sin cambios.
+- [Pantalla durante el juego](src/Screen/README.md#estabilidad-durante-el-juego). Si no se puede determinar la posición del monitor principal, el componente experimental deja que Imperivm continúe con su pantalla original. La descarga de v1.0.10 sigue sin cambios.
 - [Recuperación gráfica experimental](src/Screen/README.md#pérdida-de-la-imagen-durante-la-partida). Se evita una segunda liberación de recursos durante un reinicio anidado y se intenta continuar por GDI cuando falla Direct3D.
 
 ## v1.0.10 · Aplicador 1.0.10.0 · 26 de diciembre de 2026

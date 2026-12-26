@@ -10,7 +10,7 @@ Voces cubre español, italiano e inglés con WAV sueltos extraídos de los PAK i
 
 ## Siguiente paso
 
-Probar la [variante gráfica en desarrollo](../src/Screen/README.md#estabilidad-durante-el-juego--26122026) en Windows x86. Comprobar el arranque en el menú con y sin detección de monitor, la entrada y salida de partida, el guardado y la recarga. Mantener la resolución interna admitida de 1920×1080. Durante la partida, alternar Alt+Tab, minimización y restauración. Comprobar el retorno del suavizado después de perder el dispositivo y que la salida por GDI conserva la imagen.
+Probar la [variante gráfica en desarrollo](../src/Screen/README.md#estabilidad-durante-el-juego) en Windows x86. Comprobar el arranque en el menú con y sin detección de monitor, la entrada y salida de partida, el guardado y la recarga. Mantener la resolución interna admitida de 1920×1080. Durante la partida, alternar Alt+Tab, minimización y restauración. Comprobar el retorno del suavizado después de perder el dispositivo y que la salida por GDI conserva la imagen.
 
 Verificar el arranque en Steam sin mods después de aplicar o retirar las opciones y cambiar de idioma. La [ficha de entrega](ENTREGA_ACTUAL.md) separa las pruebas ya realizadas sobre copias de las que requieren abrir el juego. En caso de interrupción, seguir las indicaciones de [pantalla](FUNCIONAMIENTO.md#recuperación-de-pantalla) y [voces](FUNCIONAMIENTO.md#recuperación-de-voces) antes de jugar.
 
