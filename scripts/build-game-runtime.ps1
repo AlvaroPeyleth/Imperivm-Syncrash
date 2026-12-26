@@ -8,8 +8,8 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'test-game-runtime.ps1') -OutputDirectory $OutputDirectory
 
-function Export-DxWndSource([string]$Destination) {
-    # Only read the embedded source ZIP as PE data. No assembly or code is loaded.
+function Export-ScreenInputs([string]$Destination) {
+    # Read the source archive, license and profile as PE data. No assembly or code is loaded.
     $bundle = Join-Path $out 'screen-source-container.bin'
     $url = 'https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/download/v1.0.10/Syncrash.exe'
     Invoke-WebRequest -Uri $url -OutFile $bundle -MaximumRetryCount 2 -TimeoutSec 120
@@ -22,21 +22,27 @@ function Export-DxWndSource([string]$Destination) {
             $section = $pe.GetSectionData($pe.PEHeaders.CorHeader.ResourcesDirectory.RelativeVirtualAddress)
             foreach ($handle in $metadata.ManifestResources) {
                 $resource = $metadata.GetManifestResource($handle)
-                if ($metadata.GetString($resource.Name) -cne 'Syncrash.ScreenSources') { continue }
+                $name = $metadata.GetString($resource.Name)
+                if ($name -cnotin @('Syncrash.ScreenSources','Syncrash.Screen.SmoothProfile')) { continue }
                 $offset = [int]$resource.Offset
                 $size = [BitConverter]::ToInt32([byte[]]$section.GetContent($offset, 4), 0)
-                $memory = [IO.MemoryStream]::new([byte[]]$section.GetContent(($offset + 4), $size), $false)
+                $bytes = [byte[]]$section.GetContent(($offset + 4), $size)
+                if ($name -ceq 'Syncrash.Screen.SmoothProfile') {
+                    [IO.File]::WriteAllBytes($smooth, $bytes)
+                    continue
+                }
+                $memory = [IO.MemoryStream]::new($bytes, $false)
                 try {
                     $zip = [IO.Compression.ZipArchive]::new($memory, [IO.Compression.ZipArchiveMode]::Read)
                     try {
                         $item = $zip.GetEntry('Sources/dxwnd-2.06.15-source.rar')
-                        if (-not $item) { throw 'Faltan las fuentes de DxWnd 2.06.15.' }
+                        $notice = $zip.GetEntry('Syncrash-screen-LICENSE.txt')
+                        if (-not $item -or -not $notice) { throw 'Faltan las fuentes o la licencia de DxWnd 2.06.15.' }
                         [IO.Compression.ZipFileExtensions]::ExtractToFile($item, $Destination)
-                        return
+                        [IO.Compression.ZipFileExtensions]::ExtractToFile($notice, $licenseFile)
                     } finally { $zip.Dispose() }
                 } finally { $memory.Dispose() }
             }
-            throw 'Falta el recurso de fuentes de pantalla.'
         } finally { $pe.Dispose() }
     } finally { $inputFile.Dispose() }
 }
@@ -82,10 +88,17 @@ function Confirm-Exports([string]$Path, [string[]]$Required) {
 }
 
 $rar = Join-Path $out 'dxwnd-2.06.15-source.rar'
+$smooth = Join-Path $out 'dxwnd-smooth.dxw'
+$licenseFile = Join-Path $out 'Syncrash-screen-LICENSE.txt'
 if ($UpstreamArchive) {
     Copy-Item -LiteralPath $UpstreamArchive -Destination $rar
+    if ($Package) {
+        # The source kit preserves the original, hash-checked files byte for byte.
+        Copy-Item -LiteralPath (Join-Path $screen 'profiles/dxwnd-smooth.dxw') -Destination $smooth
+        Copy-Item -LiteralPath (Join-Path $screen 'LICENSE') -Destination $licenseFile
+    }
 } else {
-    Export-DxWndSource $rar
+    Export-ScreenInputs $rar
 }
 Confirm-SourceHash $rar 'c0f7632332c5389a1876b0c561286b82594729c192d72e5b9d815f1828f70d38'
 Write-Host 'PASS verified DxWnd 2.06.15 source archive'
@@ -128,18 +141,17 @@ Confirm-Exports (Join-Path $bin 'dxwnd.dll') @('StartHook','SetTarget','HookInit
 
 if (-not $Package) { return }
 
-function Copy-ReviewedText([string]$Source, [string]$Target, [string]$Hash) {
-    # Git checkout may have changed LF to CRLF. Only emit the exact release bytes.
-    $value = [IO.File]::ReadAllText($Source).Replace("`r`n", "`n")
-    foreach ($candidate in @($value, $value.Replace("`n", "`r`n"))) {
-        $data = [Text.Encoding]::UTF8.GetBytes($candidate)
-        if ([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($data)) -eq $Hash) {
-            [IO.File]::WriteAllBytes($Target, $data)
-            return
-        }
-    }
-    throw "Contenido inesperado en $Source"
+# The version under Git can have normalized line endings. Ship the original
+# release bytes only, and compare the nonblank INI lines used by the tests.
+Confirm-SourceHash $smooth '17992547c419d5a92f6aa445eb06cdc0be5bbbdbf439132fc93c9859744bc92a'
+Confirm-SourceHash $licenseFile '3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986'
+$tested = [IO.File]::ReadAllLines((Join-Path $screen 'profiles/dxwnd-smooth.dxw')) -match '\S'
+$delivered = [IO.File]::ReadAllLines($smooth) -match '\S'
+if (($tested -join "`n") -cne ($delivered -join "`n")) {
+    Compare-Object $tested $delivered -CaseSensitive | Format-Table | Out-Host
+    throw 'Las opciones del perfil distribuido difieren de las probadas.'
 }
+Write-Host 'PASS original profile, same tested settings and verified license'
 
 # Collect from an explicit list. Never publish the downloaded EXE, object files,
 # local profiles changed by tests, test logs or data from a game installation.
@@ -148,12 +160,11 @@ $testBin = (New-Item -ItemType Directory -Path (Join-Path $dist 'bin')).FullName
 foreach ($file in 'winmm.dll','dxwnd.dll') {
     Copy-Item -LiteralPath (Join-Path $bin $file) -Destination $testBin
 }
-Copy-ReviewedText (Join-Path $screen 'profiles/dxwnd-smooth.dxw') (Join-Path $testBin 'dxwnd.dxw') '17992547c419d5a92f6aa445eb06cdc0be5bbbdbf439132fc93c9859744bc92a'
-Copy-ReviewedText (Join-Path $screen 'LICENSE') (Join-Path $testBin 'Syncrash-screen-LICENSE.txt') '3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986'
+Copy-Item -LiteralPath $smooth -Destination (Join-Path $testBin 'dxwnd.dxw')
+Copy-Item -LiteralPath $licenseFile -Destination $testBin
 $sourceFiles = @(
     'LICENSE','scripts/build-game-runtime.ps1','scripts/test-game-runtime.ps1',
-    'src/Screen/LICENSE','src/Screen/PROVENANCE.txt',
-    'src/Screen/profiles/dxwnd.dxw','src/Screen/profiles/dxwnd-smooth.dxw',
+    'src/Screen/PROVENANCE.txt','src/Screen/profiles/dxwnd.dxw',
     'src/Screen/Sources/proxy-source.zip','src/Screen/Sources/syncrash-dxwnd-changes.zip',
     'src/Screen/Runtime/proxy/init.cpp','src/Screen/Runtime/proxy/adaptive_screen.cpp',
     'src/Screen/Runtime/dxwnd/emulateddc.cpp','src/Screen/Runtime/dxwnd/syncrash_surface.h',
@@ -166,8 +177,10 @@ foreach ($file in $sourceFiles) {
     Copy-Item -LiteralPath (Join-Path $root $file) -Destination $target
 }
 Copy-Item -LiteralPath $rar -Destination (Join-Path $dist 'fuentes/src/Screen/Sources')
+Copy-Item -LiteralPath $smooth -Destination (Join-Path $dist 'fuentes/src/Screen/profiles')
+Copy-Item -LiteralPath $licenseFile -Destination (Join-Path $dist 'fuentes/src/Screen/LICENSE')
 $guide = @'
-Syncrash · Pantalla x86 en evaluación · 26/12/2026
+Syncrash · Pantalla x86 en evaluación · 27/12/2026
 
 Paquete independiente para probar la estabilidad gráfica de Imperivm RTC HD.
 Las bibliotecas cambian el arranque opcional, la gestión del dibujo y la
@@ -187,7 +200,7 @@ Esta variante no aporta cambios de lógica de partida ni de red.
 
 Las bibliotecas nativas se distribuyen con la licencia GPL-3.0 de DxWnd.
 Los archivos de procedencia describen la base histórica. Los cambios del
-26/12 están en fuentes/src/Screen/Runtime y en los scripts de compilación.
+26 y 27/12 están en fuentes/src/Screen/Runtime y en los scripts de compilación.
 La licencia MIT del repositorio se aplica al código propio independiente.
 SHA256SUMS.txt enumera el contenido, excepto el propio manifiesto.
 

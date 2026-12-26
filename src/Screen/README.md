@@ -20,7 +20,7 @@ las fuentes incrustadas y verificadas en el EXE.
 
 ## Estabilidad durante el juego
 
-**26/12/2026 · Código experimental en evaluación.** La descarga v1.0.10 conserva sus componentes y hashes originales. Los archivos de [Runtime](Runtime) se superponen a las fuentes de los ZIP para construir la variante de prueba. Se mantiene la licencia [GPL de DxWnd](LICENSE). No se cambia `gbr.exe`, el instalador, las partidas ni los recursos de Imperivm.
+**27/12/2026 · Código experimental en evaluación.** La descarga v1.0.10 conserva sus componentes y hashes originales. Los archivos de [Runtime](Runtime) se superponen a las fuentes de los ZIP para construir la variante de prueba. Se mantiene la licencia [GPL de DxWnd](LICENSE). No se cambia `gbr.exe`, el instalador, las partidas ni los recursos de Imperivm.
 
 ### Arranque sin monitor disponible
 
@@ -38,7 +38,7 @@ Al perder el dispositivo o fallar una transferencia, se descarta el estado gráf
 
 ### Compilar y comprobar la variante
 
-En Windows con PowerShell 7, Visual Studio 2022 para C++ x86, Windows SDK y 7-Zip, ejecutar `./scripts/build-game-runtime.ps1 -OutputDirectory <directorio-nuevo>`. Para trabajar sin red se puede añadir `-UpstreamArchive <ruta-al-rar>`. Por defecto, el [script de compilación](../../scripts/build-game-runtime.ps1) verifica el SHA256 de [Syncrash v1.0.10](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/tag/v1.0.10) y extrae únicamente las fuentes de DxWnd de sus recursos, sin ejecutar el aplicador. Comprueba el hash del RAR en ambos casos.
+En Windows con PowerShell 7, Visual Studio 2022 para C++ x86, Windows SDK y 7-Zip, ejecutar `./scripts/build-game-runtime.ps1 -OutputDirectory <directorio-nuevo>`. Para trabajar sin red se puede añadir `-UpstreamArchive <ruta-al-rar>`. Por defecto, el [script de compilación](../../scripts/build-game-runtime.ps1) verifica el SHA256 de [Syncrash v1.0.10](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/tag/v1.0.10) y extrae las fuentes de DxWnd, su licencia y el perfil con suavizado de los recursos, sin ejecutar el aplicador. Comprueba el hash del RAR en ambos casos.
 
 La prueba del SDK intenta crear una ventana oculta y un dispositivo Direct3D 9. Cuando el entorno carece de ese dispositivo se indica `SKIP`. El script compila `bin/winmm.dll` y `bin/dxwnd.dll` por separado de las pruebas, y comprueba su arquitectura y las funciones requeridas. La [primera compilación completa](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52002285304) pasó las pruebas con Direct3D 9 de Windows, incluidos color, interpolación, estado de coma flotante y seis recreaciones, y verificó las 180 funciones multimedia con nombre y las cinco funciones usadas de DxWnd.
 
@@ -55,6 +55,8 @@ El [ensayo de repintado](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/acti
 ### Paquete de prueba x86
 
 La opción `-Package` crea `package` en la carpeta de salida. El [flujo de Windows](../../.github/workflows/ci.yml) prepara `Syncrash-pantalla-x86` en GitHub Actions. Incluye las dos DLL, el perfil con suavizado, las fuentes correspondientes con sus licencias, las pruebas y `SHA256SUMS.txt`. Una segunda máquina descarga el paquete, verifica el manifiesto y vuelve a compilar las DLL solo con sus fuentes para comparar los hashes.
+
+El [primer intento de empaquetado](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52003913877) se detuvo porque el perfil de Git no conservaba los mismos bytes que la versión publicada. Desde el 27/12 se extraen el perfil y la licencia originales sin ejecutar el aplicador. Se comprueban ambos hashes y las opciones del perfil frente a las usadas en los ensayos. La reconstrucción sin red usa las copias incluidas en `fuentes`.
 
 **Variante para una copia aislada de prueba de Steam sin mods.** No sobrescribir una instalación existente. El aplicador v1.0.10 solo acepta los hashes publicados de su versión y no gestiona estas bibliotecas experimentales. El paquete no contiene el juego, el aplicador, partidas ni registros.
 
