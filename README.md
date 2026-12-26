@@ -15,30 +15,30 @@
 
 Syncrash es un parche independiente para **Imperivm RTC: HD Edition — Great Battles of Rome**, pensado para la edición de Steam sin mods (**Steam vanilla**). El proyecto investiga los cierres y las desincronizaciones del juego.
 
-**Syncrash v1.0.11 · En comprobación.** La nueva compilación de `Syncrash.exe` integra las mejoras de pantalla junto a las seis protecciones, la memoria ampliada y las voces. La [ficha de entrega](docs/ENTREGA_ACTUAL.md) identifica la descarga disponible.
+**Syncrash v1.0.11 · Todo en un solo EXE.** Incluye las seis protecciones contra cierres, la ampliación de memoria, la pantalla adaptable con suavizado y la reparación de voces. Puedes instalarlo desde cero o actualizar desde v1.0.10 sin descargar nada más.
 
-**Sigue siendo experimental.** La pantalla adaptable puede recuperarse cuando falla Direct3D y conserva la imagen al cambiar de ventana. Si ya tenías las seis protecciones y la memoria ampliada, `gbr.exe` queda igual. Falta medir el efecto en partidas reales.
+**Versión experimental.** Si falla la detección del monitor, Syncrash deja que el juego use su pantalla original. La pantalla adaptable mejora la recuperación de la imagen al cambiar de ventana o si falla Direct3D. Falta medir el efecto en partidas reales.
 
 La [recuperación de partidas tras un desync](docs/RECUPERACION_DESYNC.md) tiene una evaluación inicial de viabilidad; todavía no está implementada ni validada en multijugador.
 
 La [protección al retirar una maldición](docs/MALDICION_EXPERIMENTAL.md) está incluida por defecto desde v1.0.8, con retirada individual; la continuidad en partida y multijugador sigue pendiente de comprobar.
 
-Syncrash amplía la memoria disponible y ofrece pantalla adaptable con suavizado y reparación de voces en español, italiano e inglés. Las dos opciones vienen **marcadas por defecto** y puedes quitar cualquiera de ellas. Solo necesitas **Syncrash.exe** para aplicar el parche. Después abres el juego como siempre, también desde `gbr.exe`.
+La pantalla adaptable y la reparación de voces vienen **marcadas por defecto**. Las voces se recuperan de tu instalación en español, italiano o inglés. Al terminar, puedes abrir el juego como siempre.
 
 **El código, las recetas del parche y las instrucciones de compilación son públicos.** Puedes revisarlos y generar tu propia versión: [código y transparencia](docs/SEGURIDAD.md).
 
 ## Descargar y jugar
 
-El enlace de descarga de la cabecera siempre apunta a la última versión. Solo necesitas **Syncrash.exe**. Puedes [verificar el archivo](docs/ENTREGA_ACTUAL.md) antes de abrirlo.
+Pulsa **Descargar Syncrash.exe** en la cabecera. El enlace apunta siempre a la última versión. Puedes [verificar el archivo](docs/ENTREGA_ACTUAL.md) antes de abrirlo.
 
 1. Cierra Imperivm y abre **Syncrash.exe**.
 2. Si no encuentra el juego, pulsa **Elegir…** y selecciona el `gbr.exe` de tu edición de Steam sin mods.
-3. Elige las opciones: **Añadir pantalla adaptable** y **Reparar voces de unidades** están marcadas por defecto. Puedes desmarcarlas; memoria y protección de cierres se incluyen siempre.
+3. Deja marcada **Añadir pantalla adaptable** para usar las mejoras gráficas. Puedes desmarcarla o desactivar **Reparar voces de unidades**. Las protecciones y la ampliación de memoria se aplican siempre.
 4. Pulsa **Aplicar parche**. Al terminar, abre Imperivm (versión Steam) y juega.
 
 «Versión Steam» identifica la edición compatible del juego. Puedes abrirla directamente desde `gbr.exe` o tu acceso directo habitual; Syncrash no exige iniciarla desde el cliente de Steam. Otras ediciones, como la de disco, no tienen compatibilidad validada.
 
-Puedes aplicarlo al juego original o actualizar un parche anterior reconocido. Si ya tienes el mismo parche, conserva `gbr.exe` sin reescribirlo. Para multijugador, utiliza la misma versión del parche y los mismos recursos en ambos equipos.
+Puedes actualizar un parche anterior reconocido. Si ya tenías las seis protecciones y la ampliación de memoria, `gbr.exe` se conserva sin reescribirlo. Para multijugador, utiliza la misma versión del parche y los mismos recursos en ambos equipos.
 
 **Si cambias de idioma:** cierra el juego y vuelve a aplicar Syncrash antes de jugar para actualizar las voces.
 
@@ -79,7 +79,7 @@ El aplicador contiene las diferencias necesarias, **no el ejecutable completo de
 
 ## Pruebas de estabilidad
 
-La [pantalla de v1.0.11](src/Screen/README.md#estabilidad-durante-el-juego) integra las DLL que superaron las pruebas de pérdida de dispositivo, repintado y cambios de ventana. El ZIP de la prueba independiente se conserva como histórico. Si copiaste sus archivos manualmente, mantén esa copia de prueba aparte. Syncrash respeta los archivos sin registro de instalación.
+La [pantalla integrada](src/Screen/README.md#estabilidad-durante-el-juego) superó las pruebas de pérdida de dispositivo, repintado y cambios de ventana. Si probaste las bibliotecas manualmente, mantén esa copia de prueba aparte y usa tu instalación de Steam sin mods. Syncrash respeta los archivos sin registro de instalación.
 
 Con el juego cerrado, puedes [comprobar las protecciones instaladas](docs/FUNCIONAMIENTO.md#comprobar-las-protecciones) sin cambiar archivos. El diagnóstico distingue las tres comprobaciones de objetos, la retirada de maldición, la salida de sala y la cancelación del emparejamiento.
 
@@ -117,8 +117,6 @@ Gracias a **Feronidas, Rubeneitor, Wini, Upercat y Osuka9 / Osquita** por compar
 En los [créditos](docs/CREDITOS.md) puedes ver quién ha aportado registros, pruebas y referencias técnicas.
 
 ## Compilar y conocer el proyecto
-
-La [revisión de textos del 04/10/2026](CHANGELOG.md#revisión-de-textos--4-de-octubre-de-2026) está incluida en la descarga v1.0.7.
 
 El código propio usa MIT. Los componentes de pantalla tienen sus propias licencias; puedes exportar sus fuentes desde el aplicador. Consulta los detalles y las pruebas en la [ficha de entrega](docs/ENTREGA_ACTUAL.md).
 

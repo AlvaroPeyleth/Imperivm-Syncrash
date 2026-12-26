@@ -1,14 +1,14 @@
 # Historial de versiones
 
-## v1.0.11 · Aplicador 1.0.11.0 · En comprobación · 27 de diciembre de 2026
+## v1.0.11 · Aplicador 1.0.11.0 · 27 de diciembre de 2026
 
-- `Syncrash.exe` incluye las [mejoras de pantalla](src/Screen/README.md#estabilidad-durante-el-juego) junto a las seis protecciones, la memoria ampliada y las voces. Con pantalla marcada, aplica una vez con el juego cerrado para actualizar desde v1.0.10.
+- Un solo [`Syncrash.exe`](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/latest/download/Syncrash.exe) para instalar o actualizar. Incorpora las [mejoras de pantalla](src/Screen/README.md#estabilidad-durante-el-juego) junto a las seis protecciones, la memoria ampliada y las voces. Desde v1.0.10, cierra el juego, deja marcada **Añadir pantalla adaptable** y pulsa **Aplicar parche**.
 - El [registro de pantalla](docs/FUNCIONAMIENTO.md#recuperación-de-pantalla) permite actualizar o retirar los componentes anteriores y conservar los que coinciden. Si se interrumpe el cambio de un archivo, el aplicador comprueba su identidad y contenido al reanudarlo. Respeta las copias ajenas o modificadas.
-- La exportación de fuentes incluye los cambios nativos, sus pruebas, las licencias y las instrucciones de reconstrucción. Las recetas de `gbr.exe` conservan su contenido.
+- Se evita el cierre al fallar la detección del monitor y se mejora la recuperación gráfica tras cambios de ventana o fallos de Direct3D. Las fuentes exportables incluyen los cambios nativos, sus pruebas, licencias e instrucciones de reconstrucción. Las recetas de `gbr.exe` mantienen su contenido. [Pruebas, hash y límites de la entrega](docs/ENTREGA_ACTUAL.md).
 
 ## Pantalla x86 · Prueba 1 · 27 de diciembre de 2026
 
-[Descarga experimental](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/tag/pantalla-x86-2026.12.27-rc.1) para una copia aislada de Steam sin mods. Incluye las [fuentes, las pruebas y los hashes del paquete](src/Screen/README.md#paquete-de-prueba-x86). La continuidad en una partida real sigue pendiente.
+La [prueba gráfica original](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/tag/pantalla-x86-2026.12.27-rc.1) se publicó para una copia aislada de Steam sin mods. Sus dos DLL están integradas en v1.0.11. El [registro de la prueba](src/Screen/README.md#paquete-de-prueba-x86) identifica las fuentes y los hashes del archivo histórico.
 
 - [Pantalla durante el juego](src/Screen/README.md#estabilidad-durante-el-juego). Si no se puede determinar la posición del monitor principal, el componente experimental deja que Imperivm continúe con su pantalla original. La prueba se publicó aparte de v1.0.10.
 - [Recuperación gráfica experimental](src/Screen/README.md#pérdida-de-la-imagen-durante-la-partida). Se evita una segunda liberación de recursos durante un reinicio anidado y se intenta continuar por GDI cuando falla Direct3D. Se pospone la limpieza mientras el juego usa el contexto de dibujo y se limita la recreación del dispositivo tras cambios de modo repetidos.

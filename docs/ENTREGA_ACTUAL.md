@@ -1,12 +1,35 @@
 # Syncrash · Ficha de entrega
 
-## En comprobación · v1.0.11 · 27/12/2026
+## Syncrash v1.0.11 · 27/12/2026
 
-El candidato `1.0.11.0` integra la [pantalla x86](../src/Screen/README.md#estabilidad-durante-el-juego) en el mismo EXE. Se mantienen los archivos de juego admitidos y el resultado de las seis protecciones con LAA. La [primera compilación integrada](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52026517936) pasó 86 pruebas con pantalla y se reprodujo en dos máquinas Windows. Se ha añadido la [recuperación de cambios interrumpidos](FUNCIONAMIENTO.md#recuperación-de-pantalla). Falta verificar esta revisión y publicar un único `Syncrash.exe`. Sigue pendiente medir su efecto en partida.
+**[Descargar Syncrash.exe · Última versión](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/latest/download/Syncrash.exe)** · [Código de la compilación](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/commit/16216404bf07d9a8e07d91a7f7fb817fb0887ffe)
 
-## Entrega actual · v1.0.10 · 26/12/2026
+El EXE incluye las seis protecciones, la ampliación de memoria, la [pantalla adaptable](../src/Screen/README.md#estabilidad-durante-el-juego) y la reparación de voces. Para instalar o actualizar en **Steam sin mods**, cierra el juego, abre `Syncrash.exe`, deja marcada **Añadir pantalla adaptable** y pulsa **Aplicar parche**. Si usabas v1.0.10, puedes actualizar directamente. [Recuperación y retirada](FUNCIONAMIENTO.md#recuperación-de-pantalla).
 
-**[Descargar Syncrash.exe](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/download/v1.0.10/Syncrash.exe)** · [Sumas y licencia](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/tag/v1.0.10) · [Código de la entrega](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/tree/v1.0.10)
+| Dato | Valor |
+| --- | --- |
+| Aplicador | 1.0.11.0 · informativa 1.0.11 · `Syncrash.exe` |
+| Tamaño | 18.758.656 bytes |
+| SHA256 del EXE | `cb855f773d829bb752bb51e05c2a3045436a96e78522789c3f0e3e7d16d42e5a` |
+| SHA256 de `gbr.exe` con seis protecciones y LAA | `f34b4684bf65eab26fa7e6f65ec5ffd196846d7fb4f0c0501a620cf9f280db04` |
+
+**Compilación verificada.** Esta ficha identifica el archivo preparado en Windows. El enlace de la cabecera apunta siempre a la última publicación. Consulta [las versiones publicadas](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases) para confirmar la etiqueta disponible.
+
+Para comprobar la descarga, abre PowerShell en la carpeta donde guardaste el archivo. Compara el resultado con el SHA256 del EXE de la tabla.
+
+```powershell
+(Get-FileHash -Algorithm SHA256 -LiteralPath .\Syncrash.exe).Hash
+```
+
+**Pruebas en Windows.** La [compilación completa](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52027431818/job/160865589593) superó 88 pruebas automáticas y la [base](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52027431818) superó 87. Se probaron los 80 registros de pantalla admitidos, 32 interrupciones durante la instalación o retirada y 16 actualizaciones con los componentes gráficos de v1.0.10. Se comprobaron los dos perfiles y el rechazo de archivos sustituidos, incluso con contenido idéntico durante una operación pendiente.
+
+Cuatro compilaciones completas produjeron el mismo EXE. Una [segunda máquina Windows](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52027431818/job/160866459456) exportó los 22 archivos de fuentes y recursos de pantalla, recompiló ambas DLL y reprodujo el EXE con el código del aplicador. En ambos equipos se ensayaron 115 repintados por perfil, 16 fallos simulados de Direct3D y 1.000 alternancias simuladas de foco.
+
+**Límites.** Versión experimental. No se inició Imperivm. Falta medir los cierres en partida y validar la continuidad en multijugador. Las seis protecciones y las recetas de `gbr.exe` se mantienen. La recuperación de desincronizaciones sigue pendiente.
+
+## Histórico · v1.0.10 · 26/12/2026
+
+[Registro de la entrega v1.0.10](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/tag/v1.0.10) · [Código de esa versión](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/tree/v1.0.10)
 
 Esta revisión experimental mejora la [estabilidad del aplicador](FUNCIONAMIENTO.md#estabilidad-del-aplicador) y añade el [diagnóstico de las seis protecciones](FUNCIONAMIENTO.md#comprobar-las-protecciones). Mantiene las mismas recetas del juego y los componentes gráficos de v1.0.9. La aplicación general está destinada a **Steam sin mods**.
 
@@ -19,12 +42,6 @@ Esta revisión experimental mejora la [estabilidad del aplicador](FUNCIONAMIENTO
 
 **Publicación verificada.** La etiqueta `v1.0.10` corresponde al commit limpio [`03e1124`](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/commit/03e112468b0e5a9b24aedfe951a44863169cbb58). Dos compilaciones completas fueron idénticas byte a byte y el preparador de la entrega reprodujo el mismo EXE. [GitHub Actions](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/51998968260) pasó las pruebas y reprodujo la compilación base sin pantalla. Los tres archivos descargados de GitHub sin iniciar sesión coincidieron byte a byte con el paquete local.
 
-Para comprobar la descarga, abre PowerShell en la carpeta donde guardaste el archivo. Compara el resultado con el SHA256 del EXE de la tabla.
-
-```powershell
-(Get-FileHash -Algorithm SHA256 -LiteralPath .\Syncrash.exe).Hash
-```
-
 **Comprobaciones en Windows.** Pasaron las 82 pruebas automáticas tanto en la compilación base como en la completa. Incluyen las 18 recetas incrustadas, la sustitución del ejecutable, bloqueos del registro, dependencias de pantalla, recuperación de voces y respuestas tardías de la ventana. También se comprobaron 46 casos de bibliotecas Steam sintéticas, incluidos permisos denegados, y se ensayó la exclusión de uniones de directorios.
 
 **301 operaciones por línea de órdenes con el EXE completo.**
@@ -34,9 +51,9 @@ Para comprobar la descarga, abre PowerShell en la carpeta donde guardaste el arc
 
 **Límites.** Estas pruebas verifican los archivos y el comportamiento del aplicador. No se inició el juego ni se probaron partidas, reconexión o continuidad multijugador con esta versión. Los [escenarios de sala y emparejamiento](SALIDA_SALA_EXPERIMENTAL.md) conservan su validación histórica. La recuperación de desincronizaciones sigue pendiente.
 
-## Pantalla x86 · Prueba 1 · 27/12/2026
+## Histórico · Pantalla x86 · Prueba 1 · 27/12/2026
 
-La [versión gráfica de prueba](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/tag/pantalla-x86-2026.12.27-rc.1) se distribuye por separado. Su [ficha de pantalla](../src/Screen/README.md#paquete-de-prueba-x86) identifica el ZIP, sus hashes, el código, las pruebas en dos máquinas Windows y los pasos para usar una copia aislada de Steam sin mods. La descarga de `Syncrash.exe` conserva las bibliotecas originales y el hash de la tabla anterior.
+La [prueba gráfica independiente](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/tag/pantalla-x86-2026.12.27-rc.1) permitió comprobar las dos DLL integradas en v1.0.11. La [ficha de pantalla](../src/Screen/README.md#paquete-de-prueba-x86) identifica el ZIP original, sus hashes, el código y los ensayos. Este ZIP no es necesario para usar Syncrash.
 
 ## Histórico · v1.0.9 · 13/10/2026
 
@@ -51,7 +68,7 @@ Añade dos protecciones online: salida de sala y detención de emparejamiento, c
 
 40 pruebas automáticas con el aplicador final, 86 operaciones CLI sobre copias reales y dos compilaciones completas idénticas. El delta nativo es idéntico a RC2; sus cuatro escenarios de emparejamiento emulados y los cuatro de salida de sala de RC1 conservan su versión y límites en la [ficha técnica](SALIDA_SALA_EXPERIMENTAL.md). No se ha repetido el juego real ni validado continuidad de menú, reconexión o multijugador.
 
-**Publicada como v1 experimental.** [Descargar Syncrash v1.0.9](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/tag/v1.0.9). El preparador reprodujo el EXE desde el commit limpio `2937efc4935bde4283340e695c4bc1bdc990c722`, fuente del tag `v1.0.9`. [CI correcto](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/38412687986). EXE, sumas y licencia descargados de GitHub y cotejados por hash con el paquete preparado. La entrega no incluye el gestor de mods experimental privado.
+**Publicada como v1 experimental.** [Registro de v1.0.9](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/tag/v1.0.9). El preparador reprodujo el EXE desde el commit limpio `2937efc4935bde4283340e695c4bc1bdc990c722`, fuente del tag `v1.0.9`. [CI correcto](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/38412687986). EXE, sumas y licencia descargados de GitHub y cotejados por hash con el paquete preparado. La entrega no incluye el gestor de mods experimental privado.
 
 ### Reproducir la v1.0.9 desde Git
 
