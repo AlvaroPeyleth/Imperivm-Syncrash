@@ -12,7 +12,6 @@ struct PrimaryDisplay {
     bool found;
     bool valid;
     RECT pixels;
-    char device[CCHDEVICENAME];
 };
 
 static BOOL CALLBACK FindPrimary(HMONITOR monitor, HDC, LPRECT, LPARAM context)
@@ -36,7 +35,6 @@ static BOOL CALLBACK FindPrimary(HMONITOR monitor, HDC, LPRECT, LPARAM context)
     display->pixels.top = mode.dmPosition.y;
     display->pixels.right = static_cast<LONG>(mode.dmPelsWidth);
     display->pixels.bottom = static_cast<LONG>(mode.dmPelsHeight);
-    strcpy_s(display->device, info.szDevice);
     display->valid = true;
     return FALSE;
 }

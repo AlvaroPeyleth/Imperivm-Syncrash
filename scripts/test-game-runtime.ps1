@@ -92,6 +92,14 @@ try {
     } elseif ($code -ne 0) {
         throw "Falló la prueba Direct3D 9 con código $code"
     }
+    # Exercise Acquire / Reset / Release together with real Windows handles.
+    $windows = Join-Path $changes 'tests/windows.cpp'
+    Invoke-NativeStep cl.exe ($common + @("/I$dll",$windows,'/Fe:windows.exe') + $graphics)
+    Copy-Item -LiteralPath (Join-Path $screen 'profiles/dxwnd.dxw') -Destination 'dxwnd.dxw' -Force
+    Invoke-NativeStep (Join-Path $build 'windows.exe')
+    Copy-Item -LiteralPath (Join-Path $screen 'profiles/dxwnd-smooth.dxw') -Destination 'dxwnd.dxw' -Force
+    $device = if ($code -eq 0) { @('device') } else { @() }
+    Invoke-NativeStep (Join-Path $build 'windows.exe') $device
 } finally {
     Pop-Location
 }

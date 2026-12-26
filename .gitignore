@@ -81,3 +81,4 @@
 !/src/Screen/Runtime/dxwnd/emulateddc.cpp
 !/src/Screen/Runtime/dxwnd/syncrash_surface.h
 !/src/Screen/Runtime/dxwnd/syncrash_presenter.h
+!/src/Screen/Runtime/tests/windows.cpp

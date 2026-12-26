@@ -73,10 +73,11 @@ Rename-Item -LiteralPath (Join-Path $include 'apiset.h') -NewName 'apiset.upstre
 Get-ChildItem -LiteralPath $dll -File | Copy-Item -Destination $native -Force
 Push-Location -LiteralPath $native
 try {
-    # Show the callers covered by our DC lifetime tests, including non-final flushes.
-    Select-String -LiteralPath 'user32.cpp' -Pattern '\b(Acquire|Release)EmulatedDC\(' -Context 20,16 |
+    # Review the exact version and paint entry points in this source release.
+    Get-FileHash -LiteralPath 'user32.cpp' -Algorithm SHA256 | Format-List
+    Select-String -LiteralPath 'user32.cpp' -Pattern 'WINAPI ext(Begin|End)Paint\(HWND' -Context 0,24 |
         ForEach-Object { Write-Host $_.ToString($native) }
-    Select-String -LiteralPath 'dxwcore.hpp' -Pattern '\bVirtual(HDC|Pic|PicRect)\b' |
+    Select-String -LiteralPath 'user32.cpp' -Pattern '^\s*ret=dxw.ReleaseEmulatedDC\(hwnd\)' -Context 0,32 |
         ForEach-Object { Write-Host $_.ToString($native) }
     New-Item -ItemType Directory -Path 'syncrash-build' | Out-Null
     $sdk = Join-Path $env:WindowsSdkDir ('Include\' + $env:WindowsSDKVersion)
