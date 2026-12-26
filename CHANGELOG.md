@@ -1,5 +1,9 @@
 # Historial de versiones
 
+## En desarrollo · 26 de diciembre de 2026
+
+- [Pantalla durante el juego](src/Screen/README.md#estabilidad-durante-el-juego--26122026). Si no se puede determinar la posición del monitor principal, el componente experimental deja que Imperivm continúe con su pantalla original. La descarga de v1.0.10 sigue sin cambios.
+
 ## v1.0.10 · Aplicador 1.0.10.0 · 26 de diciembre de 2026
 
 - [Estabilidad del aplicador](docs/FUNCIONAMIENTO.md#estabilidad-del-aplicador). La búsqueda de Steam se ejecuta en segundo plano, respeta la selección manual y continúa si una biblioteca resulta inaccesible. La ventana descarta respuestas tardías al cerrarse.

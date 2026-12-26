@@ -64,3 +64,13 @@
 !/CONTRIBUTING.md
 !/CHANGELOG.md
 !/AGENTS.md
+
+# Reviewed native source overlays and x86 tests only. Outputs stay outside Git.
+!/src/Screen/Runtime/
+/src/Screen/Runtime/*
+!/src/Screen/Runtime/proxy/
+/src/Screen/Runtime/proxy/*
+!/src/Screen/Runtime/proxy/init.cpp
+!/src/Screen/Runtime/tests/
+/src/Screen/Runtime/tests/*
+!/src/Screen/Runtime/tests/startup.cpp

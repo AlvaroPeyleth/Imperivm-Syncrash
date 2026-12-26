@@ -1,0 +1,54 @@
+# Windows x86 tests of the code used inside the game. No installed copy required.
+[CmdletBinding()]
+param([string]$OutputDirectory = (Join-Path ([IO.Path]::GetTempPath()) ('syncrash-native-' + [guid]::NewGuid().ToString('N'))))
+$ErrorActionPreference = 'Stop'
+$root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+$screen = Join-Path $root 'src/Screen'
+$changes = Join-Path $screen 'Runtime'
+$out = [IO.Path]::GetFullPath($OutputDirectory)
+if (Test-Path -LiteralPath $out) { throw 'El destino de la prueba debe ser nuevo.' }
+if (-not $IsWindows) { throw 'Esta prueba requiere Windows y PowerShell 7.' }
+
+function Confirm-SourceHash([string]$File, [string]$Expected) {
+    if ((Get-FileHash -LiteralPath $File -Algorithm SHA256).Hash -ne $Expected) {
+        throw "Contenido distinto del revisado en $File"
+    }
+}
+
+function Invoke-NativeStep([string]$Program, [string[]]$Arguments = @()) {
+    & $Program @Arguments
+    if ($LASTEXITCODE -ne 0) { throw "Falló $Program con código $LASTEXITCODE" }
+}
+
+$locator = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+$vs = & $locator -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+if ($LASTEXITCODE -ne 0 -or -not $vs) { throw 'Se necesita Visual C++ para x86.' }
+& (Join-Path $vs 'Common7/Tools/Launch-VsDevShell.ps1') -Arch x86 -HostArch amd64 -SkipAutomaticLocation
+if ($env:VSCMD_ARG_TGT_ARCH -ne 'x86') { throw 'Se necesita el compilador x86.' }
+
+$proxyZip = Join-Path $screen 'Sources/proxy-source.zip'
+Confirm-SourceHash $proxyZip '9ff1a14853c56f5d97102486e844e5e7184b9077b857c10f0e715a990d60f2d8'
+$build = (New-Item -ItemType Directory -Path (Join-Path $out 'build')).FullName
+$proxy = Join-Path $out 'proxy'
+Expand-Archive -LiteralPath $proxyZip -DestinationPath $proxy
+$src = Join-Path $proxy 'source'
+Copy-Item -LiteralPath (Join-Path $changes 'proxy/init.cpp') -Destination $src -Force
+$common = @('/nologo','/MT','/O2','/EHsc','/W3','/D_CRT_SECURE_NO_WARNINGS')
+Push-Location -LiteralPath $build
+try {
+    Copy-Item -LiteralPath (Join-Path $screen 'profiles/dxwnd-smooth.dxw') -Destination 'dxwnd.dxw'
+    foreach ($test in @('geometry_tests','border_tests','startup')) {
+        $file = if ($test -eq 'startup') { Join-Path $changes 'tests/startup.cpp' } else { Join-Path $src "$test.cpp" }
+        Invoke-NativeStep cl.exe ($common + @("/I$src",$file,"/Fe:$test.exe",'/link','user32.lib','gdi32.lib'))
+        Invoke-NativeStep (Join-Path $build "$test.exe")
+    }
+    # Link the same implementation tested above into the existing graphics component.
+    $sources = 'winmm.cpp','init.cpp','presentation.cpp','adaptive_screen.cpp','black_borders.cpp' |
+        ForEach-Object { Join-Path $src $_ }
+    Invoke-NativeStep cl.exe ($common + @('/LD','/DWIN32','/D_WINDOWS',"/I$src") + $sources +
+        @('/link',"/DEF:$src\winmm.def",'/OUT:winmm.dll','/MACHINE:X86','/DYNAMICBASE','/NXCOMPAT',
+            'user32.lib','gdi32.lib','ole32.lib','uuid.lib'))
+    Get-FileHash -LiteralPath 'winmm.dll' -Algorithm SHA256 | Format-List
+} finally {
+    Pop-Location
+}

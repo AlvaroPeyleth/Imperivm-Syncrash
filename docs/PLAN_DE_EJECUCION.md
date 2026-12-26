@@ -10,6 +10,8 @@ Voces cubre español, italiano e inglés con WAV sueltos extraídos de los PAK i
 
 ## Siguiente paso
 
+Probar la [variante gráfica en desarrollo](../src/Screen/README.md#estabilidad-durante-el-juego--26122026) en Windows x86. Comprobar el arranque en el menú con y sin detección de monitor, la entrada y salida de partida, el guardado y la recarga. Mantener la resolución interna admitida de 1920×1080.
+
 Verificar el arranque en Steam sin mods después de aplicar o retirar las opciones y cambiar de idioma. La [ficha de entrega](ENTREGA_ACTUAL.md) separa las pruebas ya realizadas sobre copias de las que requieren abrir el juego. En caso de interrupción, seguir las indicaciones de [pantalla](FUNCIONAMIENTO.md#recuperación-de-pantalla) y [voces](FUNCIONAMIENTO.md#recuperación-de-voces) antes de jugar.
 
 **Protección publicada el 09/10:** la [protección al retirar maldición](MALDICION_EXPERIMENTAL.md) forma parte del flujo normal de `1.0.8`, con actualización desde las bases admitidas y retirada individual exacta. El usuario decidió incluirla mientras se investiga el origen. Sigue pendiente caducidad real, muerte, guardado/carga y continuidad con dos clientes iguales. No corrige el origen del puntero inconsistente.

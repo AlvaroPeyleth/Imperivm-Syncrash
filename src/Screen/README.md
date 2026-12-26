@@ -18,6 +18,16 @@ las fuentes incrustadas y verificadas en el EXE.
 - `LICENSE` y `PROVENANCE.txt`: GPL y procedencia del componente nativo,
   independientes de la licencia MIT del aplicador C#.
 
+## Estabilidad durante el juego · 26/12/2026
+
+**Código experimental en evaluación.** La descarga v1.0.10 conserva sus componentes y hashes originales. Los archivos de [Runtime](Runtime) se superponen a las fuentes de los ZIP para construir la variante de prueba. Se mantiene la licencia [GPL de DxWnd](LICENSE). No se cambia `gbr.exe`, el instalador, las partidas ni los recursos de Imperivm.
+
+### Arranque sin monitor disponible
+
+En el proxy de v1.0.10, si fallaba la detección del monitor, la escala DPI o la geometría, `InitDxWnd` terminaba el juego con `ExitProcess(ERROR_NOT_SUPPORTED)`. La [variante de prueba](Runtime/proxy/init.cpp) devuelve el control al juego sin activar la pantalla adaptable. En ese caso el propio juego vuelve a gestionar su modo de pantalla. Una ruta truncada, una biblioteca opcional ausente o una inicialización incompleta tampoco deben dejar activa parte de la capa gráfica.
+
+[El ensayo de arranque](Runtime/tests/startup.cpp) utiliza el perfil real con servicios gráficos simulados. Comprueba el retorno tras el fallo del monitor, las rutas límite, una biblioteca incompleta y la entrada y salida correctas con el perfil normal. [El script de Windows x86](../../scripts/test-game-runtime.ps1) prepara las fuentes en una carpeta nueva, ejecuta los ensayos y compila el componente con Visual C++ 2022. No inicia Imperivm. La prueba real de arranque sigue pendiente.
+
 ## Base upstream
 
 Se necesita el [archivo oficial de fuentes de DxWnd 2.06.15](https://sourceforge.net/projects/dxwnd/files/Sources/v2_06_15_src.rar/),
