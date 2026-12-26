@@ -208,6 +208,53 @@ static void TestSecondary(HWND window, bool expectDevice) {
     puts("PASS secondary window first, main/secondary/main partial drawing and competing acquire");
 }
 
+static DWORD WINAPI NativeWorker(void *data) {
+    HWND window = static_cast<HWND>(data);
+    HDC dc = SyncrashGetWindowDC(window);
+    if (!dc || GetObjectType(dc) != OBJ_DC || WindowFromDC(dc) != window) return 1;
+    BOOL released = FALSE;
+    if (!SyncrashFinishDC(window,dc,released) || !released) return 2;
+    return SyncrashFinishDC(window,dc,released) ? 3 : 0;
+}
+
+static void NativeFallback(HWND window, bool expectDevice) {
+    Check(!SyncrashGetWindowDC(NULL), "never draw on desktop without a game window");
+    HDC source = SyncrashGetWindowDC(window);
+    Check(source && dxw.IsVirtual(source) && SetPixel(source,2,2,RGB(31,45,87)) != CLR_INVALID,
+          "retained image before native fallback");
+    HANDLE worker = CreateThread(NULL,0,NativeWorker,window,0,NULL);
+    DWORD code = 1;
+    Check(worker && WaitForSingleObject(worker,5000) == WAIT_OBJECT_0 && GetExitCodeThread(worker,&code) &&
+        code == 0, "native window DC returned by a competing thread");
+    CloseHandle(worker);
+
+    dxw.ResetEmulatedDC();
+    Check(!dxw.AcquireEmulatedDC(window), "cannot lend the interrupted memory DC");
+    HDC actual[_countof(nativeLoans)] = {};
+    for (unsigned i=0; i<_countof(actual); ++i) {
+        actual[i] = SyncrashGetWindowDC(window);
+        Check(actual[i] && WindowFromDC(actual[i]) == window && GetObjectType(actual[i]) == OBJ_DC,
+              "native fallback belongs to the game window");
+    }
+    Check(!SyncrashGetWindowDC(window) && drawing.depth == 1, "do not overwrite an outstanding loan");
+    dxw.primary = NULL;
+    dxw.GDIEmulationMode = 0;
+    for (HDC dc : actual) {
+        BOOL released = FALSE;
+        Check(SyncrashFinishDC(NULL,dc,released) && released, "release on original window after remap");
+        Check(!SyncrashFinishDC(NULL,dc,released), "no duplicate fallback release");
+    }
+    Check(drawing.depth == 1 && GetPixel(source,2,2) == RGB(31,45,87), "fallback preserved original draw");
+    BOOL result = TRUE;
+    Check(SyncrashFinishDC(window,source,result) && !result && !drawing.depth, "return interrupted image");
+    dxw.primary = window;
+    dxw.GDIEmulationMode = GDIMODE_EMULATED;
+    Draw(window,expectDevice);
+    Check(GetPixel(dxw.VirtualHDC,2,2) == RGB(31,45,87), "next partial drawing preserved the image");
+    for (const NativeLoan &entry : nativeLoans) Check(!entry.dc && !entry.window, "all fallbacks returned");
+    puts("PASS native GetDC fallback during competing draw and reset, 8 nested DCs, remap and recovery");
+}
+
 static void ModeChange(HWND window, bool expectDevice) {
     for (int i=0; i<3; ++i) {
         HDC hdc = dxw.AcquireEmulatedDC(window);
@@ -264,6 +311,7 @@ int main(int argc, char **) {
         if (pass == 1) {
             PaintTrials(window);
             ModeChange(window,expectDevice);
+            NativeFallback(window,expectDevice);
         }
         dxw.ResetEmulatedDC();
         Check(!dxw.VirtualHDC && !dxw.VirtualPic, "release resources before window destruction");

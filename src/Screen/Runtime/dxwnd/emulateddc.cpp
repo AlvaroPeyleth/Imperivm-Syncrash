@@ -222,10 +222,43 @@ BOOL dxwCore::ReleaseEmulatedDC(HWND hwnd)
     return drawn;
 }
 
+// An interrupted or competing GetDC must not be handed a memory DC already
+// in use. Try the window's native DC instead. Keep fallback loans separate
+// from the retained image, even across a remap of the desktop. ReleaseDC
+// must run on the calling thread. Never substitute the desktop for a lost HWND.
+struct NativeLoan {
+    HWND window;
+    HDC dc;
+};
+static thread_local NativeLoan nativeLoans[8];
+
+HDC SyncrashGetWindowDC(HWND window) {
+    if (!window) return NULL;
+    if (window != dxw.GethWnd()) return (*pGDIGetDC)(window);
+    HDC surface = dxw.AcquireEmulatedDC(window);
+    if (surface) return surface;
+    for (NativeLoan &entry : nativeLoans) {
+        if (entry.window) continue;
+        entry.window = window;
+        entry.dc = (*pGDIGetDC)(window);
+        if (!entry.dc) entry.window = NULL;
+        return entry.dc;
+    }
+    return NULL;
+}
+
 // Route a DC by its outstanding loan before consulting the current rendering
 // mode. A mode change or remapped desktop must not strand the old window's DC.
 bool SyncrashFinishDC(HWND window, HDC dc, BOOL &result) {
-    if (!dc || inFrameCall || InterlockedCompareExchange(&frameOwner, 0, 0) !=
+    if (!dc) return false;
+    for (NativeLoan &entry : nativeLoans) {
+        if (entry.dc != dc || (entry.window != window && !dxw.IsRealDesktop(window))) continue;
+        const HWND original = entry.window;
+        entry = NativeLoan{};
+        result = (*pGDIReleaseDC)(original, dc);
+        return true;
+    }
+    if (inFrameCall || InterlockedCompareExchange(&frameOwner, 0, 0) !=
         static_cast<LONG>(GetCurrentThreadId()) || !drawing.depth || dc != dxw.VirtualHDC) return false;
     if (window != drawing.window && !dxw.IsRealDesktop(window)) return false;
     result = dxw.ReleaseEmulatedDC(drawing.window);
