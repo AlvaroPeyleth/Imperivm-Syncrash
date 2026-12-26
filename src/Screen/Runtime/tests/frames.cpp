@@ -148,9 +148,18 @@ static auto pSelectObject = &SelectObject;
 static auto pDeleteObject = &DeleteObject;
 #ifdef SYNCRASH_PREVIOUS
 static auto pSleep = &Sleep;
+#undef _CRT_SECURE_NO_WARNINGS
 #endif
+static HDC lastDeleted;
+static BOOL TrackDeleteDC(HDC dc) {
+    if (!DeleteDC(dc)) return FALSE;
+    lastDeleted = dc;
+    return TRUE;
+}
+#define DeleteDC TrackDeleteDC
 #define GetWindowThreadProcessId WindowThread
 #include "emulateddc.cpp"
+#undef DeleteDC
 #undef GetWindowThreadProcessId
 
 static void Reenter(Callback point) {
@@ -207,7 +216,7 @@ int main(int argc, char **) {
     HDC pending = dxw.AcquireEmulatedDC(window);
     Check(pending && GetObjectType(pending) == OBJ_MEMDC, "baseline valid original handle");
     dxw.ResetEmulatedDC();
-    Check(!GetObjectType(pending), "original reset invalidated a DC still in use");
+    Check(lastDeleted == pending && !RetainedSource().GetDC() && !dxw.VirtualHDC, "original reset deleted the borrowed DC");
     puts("BASELINE display reset invalidates the borrowed HDC before release");
     ReleaseTest(OnDevice);
     Check(retired[0] == 2 && retired[1] == 2 && retired[2] == 1, "expected original duplicate release");
@@ -291,6 +300,63 @@ static void Interrupt(Callback point) {
     Check(Frame() && retired[0] == before+1 && !ResetRequested(), "rebuild after nested reset");
     Clean();
 }
+static DWORD WINAPI FirstWorker(void *) {
+    HDC dc = dxw.AcquireEmulatedDC(window);
+    if (!dc || SetPixel(dc,1,1,RGB(2,7,9)) == CLR_INVALID) return 1;
+    return dxw.ReleaseEmulatedDC(window) ? 0 : 2;
+}
+static void FirstFrameOffThread() {
+    Clean();
+    const unsigned before = created[1], gdi = fallbacks;
+    HANDLE worker = CreateThread(NULL,0,FirstWorker,NULL,0,NULL);
+    DWORD result = 1;
+    Check(worker && WaitForSingleObject(worker,5000) == WAIT_OBJECT_0 &&
+        GetExitCodeThread(worker,&result) && result == 0, "first worker returned GDI frame");
+    CloseHandle(worker);
+    Check(fallbacks == gdi+1 && created[1] == before, "worker avoided Direct3D");
+    dxw.ResetEmulatedDC();
+    Check(Frame() && created[1] == before+1, "window thread owns next frame");
+    Clean();
+}
+static void BorrowedDC() {
+    Clean();
+    const HWND second = reinterpret_cast<HWND>(2);
+    HDC dc = dxw.AcquireEmulatedDC(window);
+    lastDeleted = NULL;
+    Check(dc && MoveToEx(dc,7,9,NULL), "outer acquisition");
+    Check(dxw.AcquireEmulatedDC(window) == dc, "nested acquisition shares the DC");
+    POINT point = {};
+    Check(GetCurrentPositionEx(dc,&point) && point.x == 7 && point.y == 9, "no premature restore");
+    Check(!dxw.AcquireEmulatedDC(second) && !dxw.ReleaseEmulatedDC(second), "foreign window cannot consume DC");
+    Check(dxw.ReleaseEmulatedDC(window), "inner release");
+    dxw.ResetEmulatedDC();
+    dxw.ResetEmulatedDC();
+    Check(ResetRequested() && !dxw.AcquireEmulatedDC(window), "pending reset blocks new acquisitions");
+    Check(lastDeleted == NULL && GetObjectType(dc) == OBJ_MEMDC && dxw.IsVirtual(dc) &&
+        SetPixel(dc,1,0,RGB(8,19,23)) != CLR_INVALID, "borrowed DC survives reset");
+    Check(!dxw.ReleaseEmulatedDC(window), "discard invalidated frame on final release");
+    Check(!dxw.ReleaseEmulatedDC(window), "duplicate release rejected");
+    Check(dxw.AcquireEmulatedDC(second) && dxw.ReleaseEmulatedDC(second), "rebuild for new window");
+    Check(!ResetRequested(), "reset drained");
+    Check(Frame(), "return to first window");
+    Clean();
+}
+static void RepeatedInvalidation() {
+    Clean();
+    const unsigned devices = created[1], gdi = fallbacks, submissions = presents;
+    callback = InCreate;
+    for (unsigned i=0; i<100; ++i) {
+        callbackRan = false;
+        const BOOL drawn = Frame();
+        if (i==0) Check(!drawn && callbackRan, "first creation invalidated");
+        else Check(drawn && !callbackRan, "GDI makes progress during repeated invalidation");
+        now += 10;
+    }
+    Check(fallbacks == gdi+99 && created[1] == devices+1 && presents == submissions, "bounded recreation");
+    callback = None;
+    Check(Frame() && created[1] == devices+2 && presents == submissions+1, "GPU recovery after invalidation");
+    Clean();
+}
 static void TestGdiFailures() {
     Clean();
     failure = PresentError;
@@ -307,9 +373,19 @@ static void TestGdiFailures() {
     Check(!Presenter().Ensure(window, 0,2,6,4) && !Presenter().Ensure(window,2,2,8193,4), "invalid size");
     Clean();
 }
-int main() {
+int main(int argc, char **) {
     mainThread = GetCurrentThreadId();
     dxw.GDIEmulationMode = GDIMODE_EMULATED;
+    if (argc > 1) {
+        Classic(1);
+        DWORD before = Objects();
+        Classic(500);
+        DWORD after = Objects();
+        Check(before == after, "no GDI object growth across 500 classic resets");
+        Balanced();
+        printf("PASS 500 classic resets, GDI count before=%lu after=%lu\n",before,after);
+        return 0;
+    }
     Check(UseRetainedSource() && RetainedFilterMode()==2, "GPU test profile");
     for (int i=OnTexture; i<=OnApi; ++i) {
         ReleaseTest(static_cast<Callback>(i));
@@ -324,6 +400,10 @@ int main() {
     Interrupt(InLock);
     Interrupt(InPresent);
     CrossThread();
+    FirstFrameOffThread();
+    BorrowedDC();
+    RepeatedInvalidation();
+    puts("PASS worker first frame, nested DC lifetime, two windows, 99 GDI frames during GPU backoff");
     TestGdiFailures();
     puts("PASS create/lock/present reentry, cross-thread reset, minimize/restore and GDI failures");
     for (int i=0; i<500; ++i) {

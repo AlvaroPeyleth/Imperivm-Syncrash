@@ -77,6 +77,7 @@ try {
     }
     Invoke-NativeStep cl.exe ($common + @("/I$dll",$frames,'/Fe:frames.exe') + $graphics)
     Invoke-NativeStep (Join-Path $build 'frames.exe')
+    Invoke-NativeStep (Join-Path $build 'frames.exe') @('classic')
     Invoke-NativeStep cl.exe ($common + @((Join-Path $dx 'surface-tests.cpp'),'/Fe:surface.exe') + $graphics)
     Invoke-NativeStep (Join-Path $build 'surface.exe')
     # Exercise the actual SDK when the Windows session can create a D3D9 device.

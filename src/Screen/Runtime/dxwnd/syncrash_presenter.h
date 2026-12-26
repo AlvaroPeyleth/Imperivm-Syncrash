@@ -26,8 +26,7 @@ class SyncrashPresenter {
     }
     bool FailedFrame(HRESULT hr) {
         lastResult = hr;
-        failedAt = GetTickCount();
-        retry = true;
+        PauseRetry();
         Reset();
         return false;
     }
@@ -37,6 +36,11 @@ public:
         sw(0),sh(0),dw(0),dh(0),module(NULL),failedAt(0),retry(false),resetting(false),lastResult(S_OK) {}
 
     bool OnOwnerThread() const { return !thread || thread == GetCurrentThreadId(); }
+
+    void PauseRetry() {
+        failedAt = GetTickCount();
+        retry = true;
+    }
 
     void Reset() {
         if (resetting || !OnOwnerThread()) return;
