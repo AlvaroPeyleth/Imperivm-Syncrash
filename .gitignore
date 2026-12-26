@@ -64,3 +64,24 @@
 !/CONTRIBUTING.md
 !/CHANGELOG.md
 !/AGENTS.md
+
+# Reviewed native source overlays and x86 tests only. Outputs stay outside Git.
+!/src/Screen/Runtime/
+/src/Screen/Runtime/*
+!/src/Screen/Runtime/proxy/
+/src/Screen/Runtime/proxy/*
+!/src/Screen/Runtime/proxy/init.cpp
+!/src/Screen/Runtime/tests/
+/src/Screen/Runtime/tests/*
+!/src/Screen/Runtime/tests/startup.cpp
+!/src/Screen/Runtime/proxy/adaptive_screen.cpp
+!/src/Screen/Runtime/tests/frames.cpp
+!/src/Screen/Runtime/dxwnd/
+/src/Screen/Runtime/dxwnd/*
+!/src/Screen/Runtime/dxwnd/emulateddc.cpp
+!/src/Screen/Runtime/dxwnd/syncrash_surface.h
+!/src/Screen/Runtime/dxwnd/syncrash_presenter.h
+!/src/Screen/Runtime/tests/windows.cpp
+!/src/Screen/Runtime/dxwnd/syncrash_paint.h
+!/src/Screen/Runtime/proxy/black_borders.cpp
+!/src/Screen/Runtime/tests/focus.cpp

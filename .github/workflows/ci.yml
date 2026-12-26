@@ -1,7 +1,7 @@
 name: Windows build and synthetic tests
 on:
   push:
-    branches: [main]
+    branches: [main, codex/estabilidad-partida]
   pull_request:
 
 permissions:
@@ -21,3 +21,60 @@ jobs:
       - name: Compare two builds
         shell: pwsh
         run: ./scripts/compare-builds.ps1 -OutputDirectory (Join-Path $env:RUNNER_TEMP 'syncrash-build-compare')
+
+  game-runtime:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Windows x86 game runtime
+        shell: pwsh
+        run: ./scripts/build-game-runtime.ps1 -OutputDirectory (Join-Path $env:RUNNER_TEMP 'syncrash-game') -Package
+      - name: Publish isolated game graphics test kit
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v7
+        with:
+          name: Syncrash-pantalla-x86
+          path: ${{ runner.temp }}/syncrash-game/package
+          if-no-files-found: error
+          retention-days: 90
+
+  verify-runtime:
+    if: github.event_name == 'push'
+    needs: game-runtime
+    runs-on: windows-2022
+    timeout-minutes: 15
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: Syncrash-pantalla-x86
+          path: ${{ runner.temp }}/delivered
+      - name: Verify the archive and rebuild only from its sources
+        shell: pwsh
+        run: |
+          $kit = Join-Path $env:RUNNER_TEMP 'delivered'
+          $manifest = Get-Content -LiteralPath (Join-Path $kit 'SHA256SUMS.txt')
+          $actual = @(Get-ChildItem -LiteralPath $kit -File -Recurse)
+          if ($actual.Count -ne $manifest.Count + 1) { throw 'Unexpected file count' }
+          $seen = @{}
+          foreach ($row in $manifest) {
+            if ($row -cnotmatch '^([0-9a-f]{64})  ([a-zA-Z0-9_./-]+)$') { throw 'Invalid checksum' }
+            $name = $Matches[2]
+            $sum = $Matches[1]
+            if ($name.StartsWith('/') -or $name.Contains('..') -or $seen.ContainsKey($name)) { throw 'Invalid entry' }
+            $seen[$name] = $true
+            if ((Get-FileHash -LiteralPath (Join-Path $kit $name)).Hash -ne $sum) { throw "File mismatch $name" }
+          }
+          Write-Host "PASS validated $($manifest.Count) downloaded files"
+          $src = Join-Path $kit 'fuentes'
+          $out = Join-Path $env:RUNNER_TEMP 'rebuilt'
+          & (Join-Path $src 'scripts/build-game-runtime.ps1') -OutputDirectory $out -UpstreamArchive (Join-Path $src 'src/Screen/Sources/dxwnd-2.06.15-source.rar')
+          foreach ($file in 'winmm.dll','dxwnd.dll') {
+            $shipped = (Get-FileHash -LiteralPath (Join-Path $kit "bin/$file")).Hash
+            $rebuilt = (Get-FileHash -LiteralPath (Join-Path $out "bin/$file")).Hash
+            if ($shipped -ne $rebuilt) { throw "Rebuild mismatch for $file" }
+            Write-Host "PASS identical $file $rebuilt"
+          }
