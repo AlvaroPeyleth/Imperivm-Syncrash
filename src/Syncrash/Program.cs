@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
@@ -178,83 +179,124 @@ internal static class Syncrash
             " La configuración de pantalla no se ha cambiado.";
     }
 
-    private static string VdfValue(string text, string key)
-    {
-        Match found = Regex.Match(text, "\"" + Regex.Escape(key) + "\"\\s*\"([^\"]+)\"", RegexOptions.IgnoreCase);
-        return found.Success ? found.Groups[1].Value.Replace("\\\\", "\\") : null;
-    }
+    private const string DefaultSteamFolder = "Imperivm - Great Battles of Rome HD";
 
-    private static void AddLibrary(HashSet<string> libraries, string path)
+    // An unavailable drive, registry value or file must not discard other entries.
+    private static T TrySteamRead<T>(Func<T> read) where T : class
     {
-        if (string.IsNullOrWhiteSpace(path)) return;
-        try
-        {
-            string full = Path.GetFullPath(path.Replace('/', '\\'));
-            if (Directory.Exists(Path.Combine(full, "steamapps"))) libraries.Add(full);
-        }
+        try { return read(); }
+        catch (IOException) { }
+        catch (InvalidDataException) { }
+        catch (UnauthorizedAccessException) { }
+        catch (System.Security.SecurityException) { }
         catch (ArgumentException) { }
         catch (NotSupportedException) { }
+        return null;
+    }
+
+    private static IEnumerable<string> VdfValues(string text, string key)
+    {
+        // Consume comments and quoted pairs before counting braces. Only top-level
+        // numbered values in libraryfolders are paths; nested app IDs are not.
+        const string pattern = @"//[^\r\n]*|[{}]|""([^""\r\n]*)""(?:[ \t]*""([^""\r\n]*)""[ \t]*(?=[\r\n}""]|//|$))?";
+        int depth = 0;
+        foreach (Match match in Regex.Matches(text, pattern))
+        {
+            if (match.Value == "{") { depth++; continue; }
+            if (match.Value == "}") { if (depth > 0) depth--; continue; }
+            if (!match.Groups[2].Success) continue;
+            string name = match.Groups[1].Value;
+            bool legacy = key == "path" && depth == 1 && name.Length > 0 && name.All(c => c >= '0' && c <= '9');
+            if (legacy || name.Equals(key, StringComparison.OrdinalIgnoreCase))
+                yield return match.Groups[2].Value.Replace("\\\\", "\\");
+        }
+    }
+
+    private static void AddLibrary(HashSet<string> libraries, Queue<string> pending, string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || path.Any(char.IsControl)) return;
+        string apps = TrySteamRead(delegate {
+            string root = Path.GetPathRoot(path);
+            // Do not resolve relative paths (including C:folder and \folder) against the current directory.
+            if (string.IsNullOrEmpty(root) || (Path.DirectorySeparatorChar == '\\' && root.Length < 3)) return null;
+            string directory = Path.Combine(Path.GetFullPath(path), "steamapps");
+            return Directory.Exists(directory) ? directory : null;
+        });
+        if (apps != null && libraries.Add(apps)) pending.Enqueue(apps);
     }
 
     internal static List<string> FindSteamGames()
     {
-        var roots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        try
+        var candidates = new List<string>();
+        const string key = @"HKEY_CURRENT_USER\Software\Valve\Steam";
+        foreach (string value in new[] { "SteamPath", "InstallPath" })
+            candidates.Add(TrySteamRead(() => Registry.GetValue(key, value, null) as string));
+        foreach (var folder in new[] { Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.ProgramFiles })
+            candidates.Add(TrySteamRead(() => Path.Combine(Environment.GetFolderPath(folder), "Steam")));
+        foreach (DriveInfo drive in TrySteamRead(DriveInfo.GetDrives) ?? new DriveInfo[0])
         {
-            using (RegistryKey key = Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam"))
-            {
-                if (key != null)
-                {
-                    AddLibrary(roots, key.GetValue("SteamPath") as string);
-                    AddLibrary(roots, key.GetValue("InstallPath") as string);
-                }
-            }
+            string[] paths = TrySteamRead(delegate {
+                if (drive.DriveType != DriveType.Fixed || !drive.IsReady) return null;
+                string root = drive.RootDirectory.FullName;
+                return new[] { Path.Combine(root, "SteamLibrary"), Path.Combine(root, "Steam") };
+            });
+            if (paths != null) candidates.AddRange(paths);
         }
-        catch (System.Security.SecurityException) { }
-        AddLibrary(roots, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Steam"));
-        AddLibrary(roots, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Steam"));
-        foreach (DriveInfo drive in DriveInfo.GetDrives())
+        return FindSteamGames(candidates, File.ReadAllText);
+    }
+
+    private static string ReadSteamFile(string apps, string name, Func<string, string> readText)
+    {
+        return TrySteamRead(delegate {
+            string file = Path.Combine(apps, name);
+            return File.Exists(file) ? readText(file) : null;
+        }) ?? "";
+    }
+
+    private static bool ValidSteamFolder(string name)
+    {
+        // One Windows directory name, including on hosts with different filename rules.
+        if (string.IsNullOrWhiteSpace(name) || name.Length > 255 || name.EndsWith(".", StringComparison.Ordinal) ||
+            name.EndsWith(" ", StringComparison.Ordinal) || name.Any(c => char.IsControl(c) || "<>:\"/\\|?*".IndexOf(c) >= 0))
+            return false;
+        return !Regex.IsMatch(name, @"^(CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(COM|LPT)[1-9\u00B9\u00B2\u00B3]) *(\.|$)",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    }
+
+    private static string SteamGame(string apps, string folder)
+    {
+        if (!ValidSteamFolder(folder)) return null;
+        return TrySteamRead(delegate {
+            string common = Path.Combine(apps, "common");
+            if (!Directory.Exists(common) || (File.GetAttributes(common) & FileAttributes.ReparsePoint) != 0)
+                return null;
+            string directory = Path.GetFullPath(Path.Combine(common, folder));
+            if (!string.Equals(Path.GetDirectoryName(directory), common, StringComparison.OrdinalIgnoreCase) ||
+                !Directory.Exists(directory) || (File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0)
+                return null;
+            string game = Path.Combine(directory, "gbr.exe");
+            return File.Exists(game) && (File.GetAttributes(game) & FileAttributes.ReparsePoint) == 0 ? game : null;
+        });
+    }
+
+    internal static List<string> FindSteamGames(IEnumerable<string> candidates, Func<string, string> readText)
+    {
+        var libraries = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var pending = new Queue<string>();
+        foreach (string path in candidates) AddLibrary(libraries, pending, path);
+        while (pending.Count > 0)
         {
-            try
-            {
-                if (drive.DriveType == DriveType.Fixed && drive.IsReady)
-                {
-                    AddLibrary(roots, Path.Combine(drive.RootDirectory.FullName, "SteamLibrary"));
-                    AddLibrary(roots, Path.Combine(drive.RootDirectory.FullName, "Steam"));
-                }
-            }
-            catch (IOException) { }
-        }
-        // Steam keeps additional library roots in libraryfolders.vdf.
-        foreach (string root in new List<string>(roots))
-        {
-            string vdf = Path.Combine(root, "steamapps", "libraryfolders.vdf");
-            if (!File.Exists(vdf)) continue;
-            try
-            {
-                string text = File.ReadAllText(vdf);
-                foreach (Match match in Regex.Matches(text, "\"path\"\\s*\"([^\"]+)\"", RegexOptions.IgnoreCase))
-                    AddLibrary(roots, match.Groups[1].Value.Replace("\\\\", "\\"));
-            }
-            catch (IOException) { }
+            string text = ReadSteamFile(pending.Dequeue(), "libraryfolders.vdf", readText);
+            foreach (string path in VdfValues(text, "path")) AddLibrary(libraries, pending, path);
         }
         var games = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (string root in roots)
+        foreach (string apps in libraries)
         {
-            string installDir = "Imperivm - Great Battles of Rome HD";
-            string manifest = Path.Combine(root, "steamapps", "appmanifest_752580.acf");
-            if (File.Exists(manifest))
-            {
-                try
-                {
-                    string value = VdfValue(File.ReadAllText(manifest), "installdir");
-                    if (!string.IsNullOrEmpty(value) && value != "." && value != ".." &&
-                        value.IndexOfAny(new[] { '\\', '/', ':' }) < 0) installDir = value;
-                }
-                catch (IOException) { }
-            }
-            string game = Path.Combine(root, "steamapps", "common", installDir, "gbr.exe");
-            if (File.Exists(game)) games.Add(Path.GetFullPath(game));
+            string manifest = ReadSteamFile(apps, "appmanifest_752580.acf", readText);
+            string appId = VdfValues(manifest, "appid").FirstOrDefault();
+            string folder = appId == null || appId == "752580" ? VdfValues(manifest, "installdir").FirstOrDefault() : null;
+            string game = SteamGame(apps, folder) ?? SteamGame(apps, DefaultSteamFolder);
+            if (game != null) games.Add(game);
         }
         return new List<string>(games);
     }

@@ -2,9 +2,10 @@
 
 ## En desarrollo · 26 de diciembre de 2026
 
+- [Detección de Steam](docs/FUNCIONAMIENTO.md#cambios-en-desarrollo-desde-v109). Una biblioteca inaccesible deja de ocultar las demás. Se comprueban las listas enlazadas, los nombres de carpeta y el identificador de juego del manifiesto.
 - [Pantalla adaptable](docs/FUNCIONAMIENTO.md#cambios-en-desarrollo-desde-v109). Se detectan conflictos al terminar el parche base y archivos de solo lectura antes de retirar la pantalla. Si reaparece un componente durante la retirada, se conserva el registro para reintentar.
 - [Compilación reproducible](docs/ENTREGA_ACTUAL.md#reproducir-la-v109-desde-git). El recurso de licencia mantiene el formato de la entrega al compilar desde una copia con LF o CRLF. Una prueba verifica el texto y sus finales de línea.
-- En Windows pasaron las 44 pruebas con y sin los componentes gráficos incrustados. Las tres regresiones de pantalla y la de la licencia fallaban antes de sus correcciones. Falta probar en partida. La descarga v1.0.9 sigue sin cambios.
+- En Windows pasaron cuatro pruebas de detección y 46 casos adicionales con bibliotecas sintéticas, incluidos permisos de lectura denegados. Se comprobó por separado que las uniones de directorios en `common` o en la carpeta del juego no devuelven un ejecutable externo. La descarga v1.0.9 sigue sin cambios. Falta probar en una instalación real.
 
 ## v1.0.9 · Aplicador 1.0.9.0 · 13 de octubre de 2026
 

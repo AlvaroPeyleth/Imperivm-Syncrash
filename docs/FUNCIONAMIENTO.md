@@ -59,6 +59,10 @@ Disponible desde [v1.0.6](CANDIDATO_1.0.6.md), publicada el 28/09/2026. La ficha
 
 Estos cambios del código fuente aún no forman parte de la [descarga publicada](ENTREGA_ACTUAL.md).
 
+**Detección de Steam.** La ventana y `--detect-only` recorren las bibliotecas enlazadas, incluidas las listas antiguas con rutas numeradas. Cada biblioteca se consulta una sola vez. Un archivo bloqueado, una ruta inválida o un permiso denegado ya no interrumpen la búsqueda en las demás bibliotecas.
+
+Se da prioridad a la carpeta del manifiesto de Imperivm. Si indica otro juego, falta el ejecutable o el nombre no es válido, se prueba la carpeta habitual. La detección automática omite los enlaces en `common`, la carpeta del juego y `gbr.exe`. Si no encuentra tu instalación, usa **Elegir…**. Encontrar una ruta no demuestra que la edición sea compatible. Al aplicar se siguen comprobando los mismos archivos y hashes.
+
 **Pantalla adaptable.** Antes de retirar la pantalla, Syncrash comprueba si el registro o alguno de sus componentes es de solo lectura. En ese caso se detiene antes de aplicar el parche base o de retirar el primer archivo. Al instalar, vuelve a comprobar los destinos después de aplicar el parche base y antes de registrar los componentes.
 
 Si un componente reaparece durante la retirada, Syncrash avisa y conserva el registro. Mantén el juego cerrado, comprueba qué ha restaurado el archivo y vuelve a aplicar con la casilla desmarcada. Si has modificado el archivo, guarda tu copia antes de reintentar. Estas comprobaciones no impiden que otros programas escriban después de la última revisión.

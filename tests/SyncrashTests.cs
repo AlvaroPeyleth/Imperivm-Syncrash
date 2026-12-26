@@ -18,6 +18,10 @@ internal static partial class SyncrashTests
         if (args.Length != 1 || !File.Exists(args[0])) throw new ArgumentException("Provide the built Syncrash.exe path.");
         appPath = args[0];
         appAssembly = System.Reflection.Assembly.ReflectionOnlyLoad(File.ReadAllBytes(appPath));
+        Run("Steam skips bad library entries and deduplicates games", SteamLibraries);
+        Run("Steam follows linked libraries once and ignores unrelated app IDs", SteamLinkedLibraries);
+        Run("Steam read failures stay local to each file", SteamReadFailures);
+        Run("Steam rejects invalid installation names and falls back safely", SteamInstallFolders);
         Run("synthetic reconstruction and exact output", Reconstruction);
         Run("read-only check and installed check", ReadOnlyCheck);
         Run("apply and idempotence without writes", ApplyAndIdempotence);
@@ -184,6 +188,147 @@ internal static partial class SyncrashTests
                 throw new InvalidOperationException("Unsafe fixture cleanup path");
             File.SetAttributes(Target, FileAttributes.Normal);
             Directory.Delete(Root, true);
+        }
+    }
+
+    private const string SteamDefault = "Imperivm - Great Battles of Rome HD";
+    private const string SteamManifest = "appmanifest_752580.acf";
+
+    private static string SteamExe(string library, string folder)
+    {
+        string directory = Path.Combine(library, "steamapps", "common", folder);
+        Directory.CreateDirectory(directory);
+        string game = Path.Combine(directory, "gbr.exe");
+        File.WriteAllText(game, "synthetic");
+        return game;
+    }
+
+    private static string SteamPair(string key, string value)
+    {
+        return "\"" + key + "\"\t\"" + value.Replace("\\", "\\\\") + "\"\n";
+    }
+
+    private static void SteamLibraries()
+    {
+        using (var f = new Fixture())
+        {
+            string other = Path.Combine(f.Root, "Otra biblioteca ñ");
+            string first = SteamExe(f.Root, SteamDefault);
+            string second = SteamExe(other, "Juego español");
+            SteamExe(other, SteamDefault); // The manifest takes priority when both exist.
+            File.WriteAllText(Path.Combine(other, "steamapps", SteamManifest),
+                "// " + SteamPair("installdir", SteamDefault) + SteamPair("INSTALLDIR", "Juego español"));
+            File.WriteAllText(Path.Combine(f.Root, "steamapps", "libraryfolders.vdf"),
+                SteamPair("path", f.Root.Replace('\\', '/') + "/") + SteamPair("path", f.Root.ToUpperInvariant()) +
+                SteamPair("path", f.Root + "\0bad") +
+                SteamPair("path", f.Root + new string('x', 33000)) + "\"path\" \"unterminated\n" +
+                SteamPair("PaTh", other));
+
+            var reads = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var games = Syncrash.FindSteamGames(new[] { null, "", f.Root + "\0", f.Root, Path.Combine(f.Root, ".") },
+                delegate(string file) {
+                    Assert(reads.Add(file), "duplicate Steam metadata read");
+                    return File.ReadAllText(file);
+                });
+            Assert(games.Count == 2 && games.Contains(first) && games.Contains(second), "lost or duplicated Steam game");
+            Assert(File.ReadAllText(second) == "synthetic", "detection changed the game");
+        }
+    }
+
+    private static void SteamLinkedLibraries()
+    {
+        using (var f = new Fixture())
+        {
+            string second = Path.Combine(f.Root, "B");
+            string third = Path.Combine(f.Root, "C");
+            string unrelated = Path.Combine(f.Root, "Other");
+            string expected = SteamExe(third, SteamDefault);
+            SteamExe(third, "Wrong game");
+            SteamExe(unrelated, SteamDefault);
+            Directory.CreateDirectory(Path.Combine(f.Root, "steamapps"));
+            Directory.CreateDirectory(Path.Combine(second, "steamapps"));
+            File.WriteAllText(Path.Combine(f.Root, "steamapps", "libraryfolders.vdf"),
+                "\"LibraryFolders\"\n{\n" + SteamPair("1", second) + "}\n");
+            File.WriteAllText(Path.Combine(second, "steamapps", "libraryfolders.vdf"),
+                "\"libraryfolders\"\n{\n\"0\" { " + SteamPair("path", f.Root) + "}\n" +
+                "\"1\" { " + SteamPair("path", third) + "\"apps\" { " + SteamPair("752580", unrelated) + "} }\n}\n");
+            File.WriteAllText(Path.Combine(third, "steamapps", SteamManifest),
+                SteamPair("appid", "123") + SteamPair("installdir", "Wrong game"));
+            var reads = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var games = Syncrash.FindSteamGames(new[] { f.Root }, delegate(string path) {
+                Assert(reads.Add(path), "Steam list read twice");
+                return File.ReadAllText(path);
+            });
+            Assert(games.Count == 1 && games[0] == expected, "missed a linked game or accepted a different app");
+        }
+    }
+
+    private static void SteamReadFailures()
+    {
+        using (var f = new Fixture())
+        {
+            string other = Path.Combine(f.Root, "B");
+            string linked = Path.Combine(f.Root, "C");
+            string first = SteamExe(f.Root, "Custom");
+            string second = SteamExe(other, SteamDefault);
+            string third = SteamExe(linked, SteamDefault);
+            SteamExe(other, "Other");
+            string vdf = Path.Combine(f.Root, "steamapps", "libraryfolders.vdf");
+            string manifest = Path.Combine(other, "steamapps", SteamManifest);
+            File.WriteAllText(vdf, "");
+            File.WriteAllText(Path.Combine(other, "steamapps", "libraryfolders.vdf"), SteamPair("path", linked));
+            File.WriteAllText(Path.Combine(f.Root, "steamapps", SteamManifest), SteamPair("installdir", "Custom"));
+            File.WriteAllText(manifest, SteamPair("installdir", "Other"));
+            string[] roots = { f.Root, other };
+            var expected = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { first, second, third };
+            foreach (Exception error in new Exception[] { new IOException(), new InvalidDataException(),
+                new UnauthorizedAccessException(), new System.Security.SecurityException(),
+                new ArgumentException(), new NotSupportedException() })
+            {
+                int failures = 0;
+                var games = Syncrash.FindSteamGames(roots, delegate(string file) {
+                    if (file == vdf || file == manifest) { failures++; throw error; }
+                    return File.ReadAllText(file);
+                });
+                Assert(failures == 2 && games.Count == expected.Count && expected.SetEquals(games),
+                    "Steam read failure lost a game: " + error.GetType().Name);
+            }
+            using (File.Open(manifest, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                var games = Syncrash.FindSteamGames(roots, File.ReadAllText);
+                Assert(games.Count == expected.Count && expected.SetEquals(games), "locked manifest lost a game");
+            }
+            Throws<InvalidOperationException>(() => Syncrash.FindSteamGames(roots,
+                delegate { throw new InvalidOperationException("unexpected failure"); }));
+        }
+    }
+
+    private static void SteamInstallFolders()
+    {
+        using (var f = new Fixture())
+        {
+            string apps = Path.Combine(f.Root, "steamapps");
+            string manifest = Path.Combine(apps, SteamManifest);
+            string[] roots = { f.Root };
+            // Real decoys at the parent, common itself, a nested path and a control-character name.
+            SteamExe(f.Root, "");
+            File.WriteAllText(Path.Combine(apps, "gbr.exe"), "parent");
+            SteamExe(f.Root, Path.Combine("sub", "game"));
+            SteamExe(f.Root, "bad");
+            SteamExe(f.Root, "bad\u007fname");
+            File.WriteAllText(manifest, SteamPair("installdir", ".."));
+            Assert(Syncrash.FindSteamGames(roots, File.ReadAllText).Count == 0, "accepted a parent directory");
+
+            string expected = SteamExe(f.Root, SteamDefault);
+            foreach (string value in new[] { "", " ", ".", "..", ".. ", "...", "../..", @"..\..", f.Root,
+                @"C:game", "sub/game", @"sub\game", "bad:name", "bad*name", "bad\" name", "bad\0name",
+                "bad\tname", "bad\r\nname", "bad\u007fname", "bad\u0085name", "NUL.txt", "LPT1",
+                new string('x', 300), "No longer installed" })
+            {
+                File.WriteAllText(manifest, SteamPair("installdir", value));
+                var games = Syncrash.FindSteamGames(roots, File.ReadAllText);
+                Assert(games.Count == 1 && games[0] == expected, "missing or unsafe Steam fallback: " + value);
+            }
         }
     }
 
