@@ -1,6 +1,4 @@
-# Qué hace Syncrash Steam v1.0.9
-
-**v1.0.9 publicada · 13/10/2026:** incluye las [protecciones de salida de sala y emparejamiento](SALIDA_SALA_EXPERIMENTAL.md). Entrega experimental disponible; [hashes y comprobaciones](ENTREGA_ACTUAL.md).
+# Qué hace Syncrash Steam v1.0.10
 
 Syncrash aplica la protección de cierres y LAA al ejecutable de Imperivm Steam vanilla. Opcionalmente añade pantalla adaptable con suavizado GPU, manteniendo la resolución del escritorio. Puedes revisar el [código y las fuentes](SEGURIDAD.md).
 
@@ -12,9 +10,11 @@ La interfaz busca la instalación Steam y permite elegir `gbr.exe`. No modifica 
 
 Con pantalla adaptable marcada, instala `winmm.dll`, `dxwnd.dll`, `dxwnd.dxw`, la licencia y el registro de propiedad junto al juego. Conserva las proporciones, añade márgenes negros y suaviza la ampliación mediante GPU. El juego se abre normalmente, también desde `gbr.exe`. Con voces marcadas, se añaden WAV bajo `CurrentLang/voices/` y el registro `.syncrash-voices/manifest.json`; se conservan PAK, mapas y guardados; no se instala un servicio, observador o actualizador ni se envían Logs automáticamente.
 
+Si la operación se interrumpe, conserva los registros y revisa cómo recuperar [la pantalla](FUNCIONAMIENTO.md#recuperación-de-pantalla) o [las voces](FUNCIONAMIENTO.md#recuperación-de-voces) antes de abrir el juego.
+
 ## Archivos admitidos
 
-Los hashes corresponden a v1.0.9. La [protección de maldición](MALDICION_EXPERIMENTAL.md) se incluye por defecto y tiene retirada individual. Community v12 exacto admite únicamente las vías individuales de maldición y menú por CLI, sin soporte general de pantalla/voces.
+Los archivos de juego admitidos son los mismos que en v1.0.9. La [protección de maldición](MALDICION_EXPERIMENTAL.md) se incluye por defecto y tiene retirada individual. Community v12 exacto admite únicamente las vías individuales de maldición y menú por CLI, sin soporte general de pantalla/voces.
 
 | Archivo | SHA256 |
 | --- | --- |

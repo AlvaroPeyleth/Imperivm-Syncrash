@@ -1,10 +1,8 @@
 # Syncrash: estado y próximos pasos
 
-**v1.0.9 publicada · 13/10/2026:** incluye las [protecciones de salida de sala y emparejamiento](SALIDA_SALA_EXPERIMENTAL.md). Entrega experimental disponible; [hashes y comprobaciones](ENTREGA_ACTUAL.md).
+**v1.0.10 · 26/12/2026.** La [versión experimental](ENTREGA_ACTUAL.md) está pensada para **Steam sin mods**. Community v12 exacto solo admite las órdenes individuales de maldición y protecciones online. Su soporte general sigue pendiente.
 
-**13/10/2026.** v1.0.9 está publicada para **Steam vanilla**. **Sigue siendo experimental.** Community v12 exacto solo admite las órdenes individuales de maldición y protecciones online; su soporte general sigue pendiente.
-
-## Versión 1.0.9.0 publicada
+## Alcance de 1.0.10.0
 
 Un único EXE con protección de cierres y LAA. Pantalla adaptable con suavizado y reparación de voces son opciones independientes, marcadas por defecto y desactivables. El juego se abre normalmente, también desde `gbr.exe`. Consulta los hashes y el estado de publicación en la [ficha de entrega](ENTREGA_ACTUAL.md), y el alcance y mantenimiento en la [ficha técnica](SALIDA_SALA_EXPERIMENTAL.md).
 
@@ -12,11 +10,11 @@ Voces cubre español, italiano e inglés con WAV sueltos extraídos de los PAK i
 
 ## Siguiente paso
 
-Antes de distribuir los [cambios en desarrollo](FUNCIONAMIENTO.md#cambios-en-desarrollo-desde-v109), comprobar en copias aisladas de Steam la detección en varias bibliotecas, la retirada y reinstalación de pantalla y el cambio de voces español → inglés → español tras una interrupción. Conservar los archivos de terceros y comprobar que el juego arranca. Las pruebas sintéticas no sustituyen esa validación.
+Verificar el arranque en Steam sin mods después de aplicar o retirar las opciones y cambiar de idioma. La [ficha de entrega](ENTREGA_ACTUAL.md) separa las pruebas ya realizadas sobre copias de las que requieren abrir el juego. En caso de interrupción, seguir las indicaciones de [pantalla](FUNCIONAMIENTO.md#recuperación-de-pantalla) y [voces](FUNCIONAMIENTO.md#recuperación-de-voces) antes de jugar.
 
 **Protección publicada el 09/10:** la [protección al retirar maldición](MALDICION_EXPERIMENTAL.md) forma parte del flujo normal de `1.0.8`, con actualización desde las bases admitidas y retirada individual exacta. El usuario decidió incluirla mientras se investiga el origen. Sigue pendiente caducidad real, muerte, guardado/carga y continuidad con dos clientes iguales. No corrige el origen del puntero inconsistente.
 
-La [v1.0.9](SALIDA_SALA_EXPERIMENTAL.md) reúne seis protecciones y conserva las casillas de pantalla y voces. Falta validar salida y reentrada real de sala, emparejamiento y continuidad multijugador. La hipótesis de inicialización online fallida sigue sin demostrar el origen del incidente. No incorpora conexión online automática ni recuperación de desync.
+Se conservan las [seis protecciones de v1.0.9](SALIDA_SALA_EXPERIMENTAL.md). Falta validar salida y reentrada real de sala, emparejamiento y continuidad multijugador. La hipótesis de inicialización online fallida sigue sin demostrar el origen del incidente. No incorpora conexión online automática ni recuperación de desync.
 
 Recopilar feedback de uso normal con versión, idioma, opciones activadas, duración y resultado, también cuando todo funciona. Falta probar guardado y recarga con el filtro final, otras GPU y escalas de pantalla (DPI), y cambios de monitor con el juego abierto.
 
@@ -24,7 +22,7 @@ Ante un incidente, conservar los Logs de ambos antes de volver a abrir el juego 
 
 ## Preparación de conectividad
 
-El [plan de conexión online automática](CONEXION_ONLINE.md) está preparado para una futura casilla opcional, independiente de pantalla y voces. Se conservarán las salas existentes sin nuevos servidores externos. **No hay implementación ni pruebas de red de esta función.** El próximo trabajo es reproducir el fallo de entrada en dos PC e identificar sockets, interfaz y negociación antes de preparar el prototipo de mapeos temporales. La propuesta detalla los pasos, la retirada y las pruebas. La entrega 1.0.9 no incluye esta función.
+El [plan de conexión online automática](CONEXION_ONLINE.md) está preparado para una futura casilla opcional, independiente de pantalla y voces. Se conservarán las salas existentes sin nuevos servidores externos. **No hay implementación ni pruebas de red de esta función.** El próximo trabajo es reproducir el fallo de entrada en dos PC e identificar sockets, interfaz y negociación antes de preparar el prototipo de mapeos temporales. La propuesta detalla los pasos, la retirada y las pruebas.
 
 ## Investigación posterior
 

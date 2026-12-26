@@ -24,10 +24,13 @@ internal sealed class SyncrashWindow : Form
     private bool busy;
     private Image banner;
     private Image brand;
+    private Icon windowIcon;
+
+    private bool CanUseWindow { get { return !Disposing && !IsDisposed; } }
 
     internal SyncrashWindow()
     {
-        Text = "Syncrash 1.0.9 · v1 experimental";
+        Text = "Syncrash " + typeof(SyncrashWindow).Assembly.GetName().Version.ToString(3) + " · v1 experimental";
         AutoScaleDimensions = new SizeF(7F, 15F);
         AutoScaleMode = AutoScaleMode.Font;
         Font = new Font("Segoe UI", 9F);
@@ -51,7 +54,7 @@ internal sealed class SyncrashWindow : Form
         hero.BackgroundImage = banner;
         using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Syncrash.Icon"))
         {
-            if (stream != null) Icon = new Icon(stream, 32, 32);
+            if (stream != null) Icon = windowIcon = new Icon(stream, 32, 32);
         }
         using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Syncrash.Mark"))
         {
@@ -180,23 +183,39 @@ internal sealed class SyncrashWindow : Form
         footer.Controls.Add(footerInfo, 0, 0);
         footer.Controls.Add(apply, 1, 0);
         frame.Controls.Add(footer, 0, 2);
-        Shown += delegate
+        Shown += async delegate
         {
-            // Opening the window never changes game files.
-            try
-            {
-                List<string> found = Syncrash.FindSteamGames();
-                if (found.Count == 1) path.Text = found[0];
-                else status.Text = "Elige el gbr.exe de la instalación que quieres parchear.";
-            }
-            catch (Exception) { status.Text = "Selecciona gbr.exe con el botón Elegir."; }
+            if (!CanUseWindow) return;
             Rectangle available = Screen.FromControl(this).WorkingArea;
             if (Height > available.Height - 30) Height = available.Height - 30;
+            await DetectGameAsync(() => Task.Run(() => Syncrash.FindSteamGames()));
         };
         FormClosing += delegate(object sender, FormClosingEventArgs args)
         {
             if (busy) { args.Cancel = true; status.Text = "Espera a que termine de aplicar el parche."; }
         };
+    }
+
+    // Detection is read-only. Never replace a manual selection or a newer status.
+    internal async Task DetectGameAsync(Func<Task<List<string>>> scan)
+    {
+        if (!CanUseWindow || busy || path.Text.Length != 0) return;
+        const string searching = "Buscando Imperivm en Steam… También puedes pulsar Elegir.";
+        status.Text = searching;
+        List<string> found;
+        try { found = await scan(); }
+        catch (Exception error)
+        {
+            if (!IsExpectedFileError(error)) throw;
+            found = null;
+        }
+        if (!CanUseWindow || busy || path.Text.Length != 0) return;
+        if (found != null && found.Count == 1) path.Text = found[0];
+        if (status.Text != searching) return;
+        if (found == null) status.Text = "No se pudo consultar Steam. Pulsa Elegir y selecciona gbr.exe.";
+        else if (found.Count == 0) status.Text = "No se encontró el juego. Pulsa Elegir y selecciona gbr.exe.";
+        else if (found.Count > 1) status.Text = "Hay varias instalaciones. Pulsa Elegir y selecciona la que quieres usar.";
+        else status.Text = "Cierra el juego antes de continuar.";
     }
 
     private static Label Copy(string text, float size, bool bold = false)
@@ -224,13 +243,64 @@ internal sealed class SyncrashWindow : Form
         table.Controls.Add(control, 0, row);
     }
 
+    private static bool IsExpectedFileError(Exception error)
+    {
+        return error is IOException || error is InvalidDataException || error is UnauthorizedAccessException ||
+            error is System.Security.SecurityException || error is System.ComponentModel.Win32Exception ||
+            error is System.Runtime.InteropServices.COMException ||
+            error is InvalidOperationException || error is ArgumentException || error is NotSupportedException;
+    }
+
+    internal string SelectFile(Func<string> select)
+    {
+        if (!CanUseWindow) return null;
+        try
+        {
+            string file = select();
+            // A modal dialog pumps messages. Its owner may have closed before it returned.
+            return CanUseWindow ? file : null;
+        }
+        catch (Exception error)
+        {
+            if (!IsExpectedFileError(error)) throw;
+            if (CanUseWindow)
+            {
+                status.ForeColor = Crimson;
+                status.Text = "No se pudo elegir el archivo. Vuelve a intentarlo. " + error.Message;
+            }
+            return null;
+        }
+    }
+
+    private string SelectFile(FileDialog picker)
+    {
+        return SelectFile(() => picker.ShowDialog(this) == DialogResult.OK ? picker.FileName : null);
+    }
+
+    private void ShowWarning(string title, string message)
+    {
+        status.ForeColor = Crimson;
+        status.Text = message;
+        // Keep the original diagnostic in the window if Windows cannot open a modal alert.
+        if (!CanUseWindow) return;
+        try { MessageBox.Show(this, message, title, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        catch (InvalidOperationException) { }
+        catch (System.ComponentModel.Win32Exception) { }
+    }
+
     private void ExportScreenSources()
     {
         using (var picker = new SaveFileDialog { Title = "Guardar licencias y fuentes de pantalla", Filter = "Archivo ZIP|*.zip", FileName = "Syncrash-fuentes-pantalla.zip", OverwritePrompt = false })
         {
-            if (picker.ShowDialog(this) != DialogResult.OK) return;
-            try { ScreenCompatibility.ExportScreenSources(picker.FileName); status.Text = "Licencias y fuentes guardadas."; }
-            catch (Exception error) { status.Text = "No se pudo guardar: " + error.Message; MessageBox.Show(this, status.Text, "Licencias y fuentes", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            string selected = SelectFile(picker);
+            if (selected == null) return;
+            try
+            {
+                ScreenCompatibility.ExportScreenSources(selected);
+                status.ForeColor = Ink;
+                status.Text = "Licencias y fuentes guardadas.";
+            }
+            catch (Exception error) { ShowWarning("Licencias y fuentes", "No se pudo guardar: " + error.Message); }
         }
     }
 
@@ -241,8 +311,10 @@ internal sealed class SyncrashWindow : Form
             picker.Title = "Selecciona gbr.exe de Imperivm Steam vanilla";
             picker.Filter = "Ejecutable de Imperivm (gbr.exe)|gbr.exe";
             picker.FileName = "gbr.exe";
-            if (picker.ShowDialog(this) != DialogResult.OK) return false;
-            path.Text = picker.FileName;
+            string selected = SelectFile(picker);
+            if (selected == null) return false;
+            path.Text = selected;
+            status.ForeColor = Ink;
             status.Text = "Cierra Imperivm antes de aplicar el parche.";
             return true;
         }
@@ -271,11 +343,20 @@ internal sealed class SyncrashWindow : Form
 
     private async Task ApplyAsync()
     {
-        if (busy) return;
+        if (busy || !CanUseWindow) return;
         if (string.IsNullOrWhiteSpace(path.Text) && !PickGame()) return;
         string target = path.Text;
         bool includeScreen = adaptiveScreen.Checked;
         bool includeVoices = repairVoices.Checked;
+        bool operationChanged = false;
+        await RunApplyAsync(() => Task.Run(() => screenAvailable
+            ? Syncrash.ConfigureOptions(target, includeScreen, includeVoices, out operationChanged)
+            : Syncrash.PatchGameWithVoices(target, false, includeVoices, out operationChanged)));
+    }
+
+    internal async Task RunApplyAsync(Func<Task<string>> operation)
+    {
+        if (busy || !CanUseWindow) return;
         busy = true;
         apply.Enabled = browse.Enabled = adaptiveScreen.Enabled = repairVoices.Enabled = false;
         apply.Text = "Aplicando…";
@@ -283,38 +364,45 @@ internal sealed class SyncrashWindow : Form
         status.ForeColor = Ink;
         try
         {
-            bool operationChanged = false;
-            status.Text = await Task.Run(() => screenAvailable
-                ? Syncrash.ConfigureOptions(target, includeScreen, includeVoices, out operationChanged)
-                : Syncrash.PatchGameWithVoices(target, false, includeVoices, out operationChanged));
+            string result = await operation();
+            if (!CanUseWindow) return;
+            status.Text = result;
             status.ForeColor = Color.FromArgb(34, 87, 58);
         }
         catch (PatchBusyException error)
         {
+            if (!CanUseWindow) return;
             status.ForeColor = Crimson;
             status.Text = error.Message;
         }
         catch (Exception error)
         {
-            status.ForeColor = Crimson;
-            status.Text = DescribeApplyError(error);
-            MessageBox.Show(this, status.Text, "No se pudo aplicar Syncrash", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            if (!CanUseWindow)
+            {
+                if (IsExpectedFileError(error)) return;
+                throw;
+            }
+            ShowWarning("No se pudo aplicar Syncrash", DescribeApplyError(error));
         }
         finally
         {
             busy = false;
-            apply.Enabled = browse.Enabled = true;
-            adaptiveScreen.Enabled = screenAvailable;
-            repairVoices.Enabled = true;
-            apply.Text = "Aplicar parche";
+            if (CanUseWindow)
+            {
+                apply.Enabled = browse.Enabled = true;
+                adaptiveScreen.Enabled = screenAvailable;
+                repairVoices.Enabled = true;
+                apply.Text = "Aplicar parche";
+            }
         }
     }
 
     protected override void Dispose(bool disposing)
     {
         if (disposing) tips.Dispose();
+        base.Dispose(disposing);
         if (disposing && banner != null) { banner.Dispose(); banner = null; }
         if (disposing && brand != null) { brand.Dispose(); brand = null; }
-        base.Dispose(disposing);
+        if (disposing && windowIcon != null) { windowIcon.Dispose(); windowIcon = null; }
     }
 }

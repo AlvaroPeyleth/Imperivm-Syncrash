@@ -200,7 +200,12 @@ internal static partial class SyncrashTests
                 File.WriteAllBytes(proxy, files[3].Data);
             }));
             Assert(error.Message.Contains(files[3].Name) && PatchEngine.HashFile(proxy) == files[3].Hash, "unreported residue");
-            Assert(PatchEngine.HashFile(marker) == PatchEngine.HashBytes(ScreenCompatibility.Marker(files)), "lost record");
+            for (int i = 0; i < 3; i++)
+                Assert(PatchEngine.HashFile(Path.Combine(f.Root, files[i].Name)) == files[i].Hash, "removed a dependency under a reactivated proxy");
+            Assert(File.Exists(marker), "lost record");
+            Throws<IOException>(() => ScreenCompatibility.Remove(f.Root, files, delegate { }, null));
+            Assert(PatchEngine.HashFile(proxy) == files[3].Hash, "retry removed the reappeared file");
+            File.Move(proxy, Path.Combine(f.Root, "user-backup.dll"));
             Assert(ScreenCompatibility.Remove(f.Root, files, delegate { }, null), "retry failed");
             Assert(!File.Exists(marker) && !File.Exists(proxy), "removal incomplete");
             Assert(!ScreenCompatibility.Remove(f.Root, files, delegate { }, null), "repeat changed files");
@@ -246,6 +251,131 @@ internal static partial class SyncrashTests
             Assert(!File.Exists(Path.Combine(f.Root, ScreenCompatibility.MarkerName)), "adopted a late foreign file");
             Assert(PatchEngine.HashFile(path) == files[3].Hash, "late foreign file lost");
             Assert(!File.Exists(Path.Combine(f.Root, files[0].Name)), "partial install after conflict");
+        }
+    }
+
+    private static void ScreenMissingDependency()
+    {
+        foreach (int missing in new[] { 1, 2 })
+        using (var f = new Fixture())
+        {
+            ScreenFile[] files = ScreenFixture();
+            string dependency = Path.Combine(f.Root, files[missing].Name);
+            IOException error = Throws<IOException>(() => ScreenCompatibility.Install(f.Root, files, () => f.Apply(),
+                delegate { }, i => { if (i == 3) File.Delete(dependency); }));
+            Assert(!File.Exists(Path.Combine(f.Root, "winmm.dll")), "proxy published despite a missing dependency");
+            Assert(error.Message.Contains(files[missing].Name), "missing dependency was not identified");
+            Assert(File.Exists(Path.Combine(f.Root, ScreenCompatibility.MarkerName)), "lost recovery record");
+            Assert(ScreenCompatibility.Install(f.Root, files, () => f.Apply(), delegate { }, null), "repair failed");
+            Assert(ScreenCompatibility.Inspect(f.Root, files), "repair incomplete");
+        }
+    }
+
+    private static void ScreenRepairOrder()
+    {
+        using (var f = new Fixture())
+        {
+            ScreenFile[] files = ScreenFixture();
+            ScreenCompatibility.Install(f.Root, files, () => f.Apply(), delegate { }, null);
+            string proxy = Path.Combine(f.Root, "winmm.dll");
+            File.Delete(Path.Combine(f.Root, "dxwnd.dll"));
+            File.SetAttributes(proxy, FileAttributes.ReadOnly);
+            bool patched = false;
+            try
+            {
+                Throws<IOException>(() => ScreenCompatibility.Install(f.Root, files,
+                    () => { patched = true; return f.Apply(); }, delegate { }, null));
+                Assert(!patched && File.Exists(proxy), "modified a read-only loader");
+            }
+            finally { File.SetAttributes(proxy, FileAttributes.Normal); }
+            Throws<IOException>(() => ScreenCompatibility.Install(f.Root, files, () => f.Apply(), delegate { },
+                i => { if (i == 2) throw new IOException("interrupted repair"); }));
+            Assert(!File.Exists(proxy), "loader still enabled without its DLL");
+            Assert(File.Exists(Path.Combine(f.Root, ScreenCompatibility.MarkerName)), "repair lost the record");
+            Assert(ScreenCompatibility.Install(f.Root, files, () => f.Apply(), delegate { }, null), "retry failed");
+            Assert(ScreenCompatibility.Inspect(f.Root, files), "incomplete after retry");
+        }
+    }
+
+    private static void ScreenMissingRecord()
+    {
+        using (var f = new Fixture())
+        {
+            ScreenFile[] files = ScreenFixture();
+            string marker = Path.Combine(f.Root, ScreenCompatibility.MarkerName);
+            Throws<IOException>(() => ScreenCompatibility.Install(f.Root, files, () => f.Apply(), delegate { },
+                i => { if (i == 0) File.Delete(marker); }));
+            foreach (ScreenFile file in files)
+                Assert(!File.Exists(Path.Combine(f.Root, file.Name)), "installed without a record");
+            Assert(ScreenCompatibility.Install(f.Root, files, () => f.Apply(), delegate { }, null), "retry failed");
+        }
+    }
+
+    private static void ScreenUnwrittenClaims()
+    {
+        for (int stop = 0; stop < 4; stop++)
+        using (var f = new Fixture())
+        {
+            ScreenFile[] files = ScreenFixture();
+            Throws<IOException>(() => ScreenCompatibility.Install(f.Root, files, () => f.Apply(), delegate { },
+                i => { if (i == stop) throw new IOException("interrupted"); }));
+            string marker = Path.Combine(f.Root, ScreenCompatibility.MarkerName);
+            string before = PatchEngine.HashFile(marker);
+            for (int i = stop; i < files.Length; i++)
+            {
+                string path = Path.Combine(f.Root, files[i].Name);
+                File.WriteAllBytes(path, files[i].Data);
+                Throws<IOException>(() => ScreenCompatibility.Remove(f.Root, files, delegate { }, null));
+                Throws<IOException>(() => ScreenCompatibility.Install(f.Root, files, () => f.Apply(), delegate { }, null));
+                Assert(PatchEngine.HashFile(path) == files[i].Hash && PatchEngine.HashFile(marker) == before,
+                    "unwritten file was claimed");
+                File.Delete(path);
+            }
+            Assert(ScreenCompatibility.Install(f.Root, files, () => f.Apply(), delegate { }, null), "could not resume");
+            Assert(PatchEngine.HashFile(marker) == PatchEngine.HashBytes(ScreenCompatibility.Marker(files)), "changed v1 format");
+        }
+    }
+
+    private static void ScreenLockedRemoval()
+    {
+        using (var f = new Fixture())
+        {
+            ScreenFile[] files = ScreenFixture();
+            ScreenCompatibility.Install(f.Root, files, () => f.Apply(), delegate { }, null);
+            string dll = Path.Combine(f.Root, "dxwnd.dll");
+            using (var locked = File.OpenRead(dll))
+                Throws<IOException>(() => ScreenCompatibility.Remove(f.Root, files, delegate { }, null));
+            Assert(File.Exists(dll), "removed locked DLL");
+            Assert(ScreenCompatibility.Remove(f.Root, files, delegate { }, null), "lost claim on locked component");
+            Assert(!File.Exists(dll), "DLL remained after retry");
+        }
+    }
+
+    private static void ScreenLockedRecord()
+    {
+        foreach (bool repair in new[] { false, true })
+        for (int stop = 0; stop < 4; stop++)
+        using (var f = new Fixture())
+        {
+            ScreenFile[] files = ScreenFixture();
+            string component = Path.Combine(f.Root, files[stop].Name);
+            string marker = Path.Combine(f.Root, ScreenCompatibility.MarkerName);
+            if (repair)
+            {
+                ScreenCompatibility.Install(f.Root, files, () => f.Apply(), delegate { }, null);
+                File.Delete(component);
+            }
+            FileStream reader = null;
+            try
+            {
+                Throws<IOException>(() => ScreenCompatibility.Install(f.Root, files, () => f.Apply(), delegate { },
+                    i => { if (i == stop) reader = File.OpenRead(marker); }));
+                Assert(reader != null && !File.Exists(component), "published without writable record");
+            }
+            finally { if (reader != null) reader.Dispose(); }
+            Assert(ScreenCompatibility.Install(f.Root, files, () => f.Apply(), delegate { }, null), "retry after lock failed");
+            Assert(ScreenCompatibility.Inspect(f.Root, files), "incomplete after record lock");
+            Assert(ScreenCompatibility.Remove(f.Root, files, delegate { }, null), "removal after lock failed");
         }
     }
 

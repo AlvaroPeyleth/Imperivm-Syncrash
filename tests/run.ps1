@@ -38,7 +38,8 @@ $guardResources = @(
     ("/resource:$(Join-Path $source 'upgrade-v2.json'),Syncrash.UpgradeV2") `
     ("/resource:$(Join-Path $source 'voice-map.json'),Syncrash.Voices") `
     /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Runtime.Serialization.dll `
-    $guardResources $sources (Join-Path $PSScriptRoot 'SyncrashTests.cs') (Join-Path $PSScriptRoot 'ScreenCompatibilityTests.cs') (Join-Path $PSScriptRoot 'VoiceCompatibilityTests.cs')
+    $guardResources $sources (Join-Path $PSScriptRoot 'SyncrashTests.cs') (Join-Path $PSScriptRoot 'GuardRecipeTests.cs') `
+    (Join-Path $PSScriptRoot 'ScreenCompatibilityTests.cs') (Join-Path $PSScriptRoot 'VoiceCompatibilityTests.cs')
 if ($LASTEXITCODE -ne 0) { throw 'No se pudo compilar el arnés de pruebas.' }
 & $tests $app
 if ($LASTEXITCODE -ne 0) { throw "Pruebas fallidas: $LASTEXITCODE" }

@@ -1,16 +1,14 @@
 # Hoja de ruta de Syncrash
 
-**v1.0.9 publicada · 13/10/2026:** incluye las [protecciones de salida de sala y emparejamiento](SALIDA_SALA_EXPERIMENTAL.md). Entrega experimental disponible; [hashes y comprobaciones](ENTREGA_ACTUAL.md).
-
 ## Ediciones compatibles
 
 Empezamos por **Steam sin mods**, con los archivos identificados por sus hashes. Las próximas correcciones se añadirán a Syncrash. Después queremos dar soporte a Community Mod y, más adelante, a otros mods. Cada edición necesitará sus propios hashes y pruebas, también cuando se actualice.
 
-## Versión publicada
+## Alcance actual
 
-La [v1.0.9 publicada](ENTREGA_ACTUAL.md) reúne protección de cierres, LAA, pantalla adaptable con suavizado y voces opcionales en tres idiomas. **Sigue siendo experimental.** Las dos opciones están marcadas por defecto y son desactivables. El juego se abre normalmente, también desde `gbr.exe`.
+La [v1.0.10](ENTREGA_ACTUAL.md) reúne protección de cierres, LAA, pantalla adaptable con suavizado y voces opcionales en tres idiomas. **Sigue siendo experimental.** Las dos opciones están marcadas por defecto y son desactivables. El juego se abre normalmente, también desde `gbr.exe`.
 
-La [ficha técnica](SALIDA_SALA_EXPERIMENTAL.md) identifica archivos, pruebas y límites. Las partidas de 1.0.4 conservan su propio alcance. No se exigen análisis antivirus periódicos.
+La [guía del aplicador](FUNCIONAMIENTO.md#estabilidad-del-aplicador) explica cómo comprobar las seis protecciones y retomar una instalación interrumpida. Las partidas de 1.0.4 conservan su propio alcance. No se exigen análisis antivirus periódicos.
 
 ## Siguientes pasos de Steam
 
@@ -27,11 +25,11 @@ Voces utiliza 188 rutas españolas, 188 italianas y 393 inglesas sin modificar P
 
 ## Conexión online automática · propuesta
 
-Preparar una tercera casilla independiente, desmarcada por defecto durante el piloto, para facilitar la entrada a las salas habituales. Primero se observará el fallo real y se probarán mapeos automáticos de duración limitada; después se evaluará la negociación NAT existente si permite coordinar los sockets sin añadir servidores. La [propuesta online](CONEXION_ONLINE.md) explica el diseño y las pruebas necesarias. **Todavía no está implementada ni incluida en v1.0.9.**
+Preparar una tercera casilla independiente, desmarcada por defecto durante el piloto, para facilitar la entrada a las salas habituales. Primero se observará el fallo real y se probarán mapeos automáticos de duración limitada; después se evaluará la negociación NAT existente si permite coordinar los sockets sin añadir servidores. La [propuesta online](CONEXION_ONLINE.md) explica el diseño y las pruebas necesarias. **Todavía no está implementada ni incluida en el aplicador.**
 
 ## Recuperación de desincronizaciones · evaluación inicial
 
-La [evaluación del 05/10/2026](RECUPERACION_DESYNC.md) encuentra base para investigar una recarga común desde el anfitrión, pero no demuestra recuperación multijugador. Primero hay que comprobar que dos equipos restauran una partida sana y continúan sincronizados; la recuperación dentro de la misma sesión queda condicionada a ese resultado y a conservar la sesión de red. No está implementada ni incluida en v1.0.9.
+La [evaluación del 05/10/2026](RECUPERACION_DESYNC.md) encuentra base para investigar una recarga común desde el anfitrión, pero no demuestra recuperación multijugador. Primero hay que comprobar que dos equipos restauran una partida sana y continúan sincronizados; la recuperación dentro de la misma sesión queda condicionada a ese resultado y a conservar la sesión de red. No está implementada ni incluida en el aplicador.
 
 ## Community y otros mods
 

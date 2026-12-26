@@ -32,11 +32,7 @@ internal static class Syncrash
             try
             {
                 PatchStatus state = MenuGuard.IsCommand(args[0]) ? MenuGuard.Execute(args[0], args[1]) : CurseGuard.Execute(args[0], args[1]);
-                string guard = MenuGuard.IsCommand(args[0]) ? "Protección de salida de sala" : "Protección de maldición";
-                Console.WriteLine(args[0].StartsWith("--check-", StringComparison.Ordinal) ?
-                    guard + (state == PatchStatus.AlreadyInstalled ? " instalada. Comprobación sin cambios." : " aplicable. Comprobación sin cambios.") :
-                    args[0].StartsWith("--remove-", StringComparison.Ordinal) ? guard + " retirada; se conservan las demás protecciones instaladas." :
-                    guard + " instalada. No cambia pantalla, voces ni PAK.");
+                Console.WriteLine(GuardResult(args[0], state));
                 return state == PatchStatus.AlreadyInstalled ? 3 : 0;
             }
             catch (PatchBusyException error) { Console.Error.WriteLine(error.Message); return 4; }
@@ -94,10 +90,11 @@ internal static class Syncrash
                 }
                 if (args[0] == "--check")
                 {
-                    PatchStatus state = PatchEngine.CheckGame(args[1]);
-                    Console.WriteLine(state == PatchStatus.AlreadyInstalled ? "Parche de memoria y cierres instalado. No se ha modificado ningún archivo." :
-                        state == PatchStatus.UpgradeAdmitted ? "Puedes actualizar esta versión anterior de Syncrash. No se ha modificado ningún archivo." :
-                        "La instalación original de Steam es compatible. No se ha modificado ningún archivo.");
+                    string verifiedHash;
+                    PatchStatus state = PatchEngine.CheckGame(args[1], out verifiedHash);
+                    Console.WriteLine(PatchEngine.DescribeProtection(verifiedHash));
+                    Console.WriteLine(state == PatchStatus.AlreadyInstalled ? "Parche completo instalado. Comprobación sin cambios." :
+                        "Instalación compatible. Aplica el parche para instalar las protecciones que faltan. Comprobación sin cambios.");
                     return state == PatchStatus.AlreadyInstalled ? 3 : 0;
                 }
                 if (args[0] == "--check-screen")
@@ -114,9 +111,22 @@ internal static class Syncrash
             catch (Exception error) { Console.Error.WriteLine(error.Message); return 1; }
         }
         Console.Error.WriteLine("Uso: Syncrash.exe [--detect-only | --check <gbr.exe> | --apply <gbr.exe> | --apply-with-screen <gbr.exe> | --apply-with-smoothing <gbr.exe> | --apply-with-voices <gbr.exe> | --apply-all <gbr.exe> | --check-screen <gbr.exe> | --remove-screen <gbr.exe> | --check-voices <gbr.exe> | --apply-voices <gbr.exe> | --remove-voices <gbr.exe> | --export-screen-sources <nuevo.zip>]. --apply instala solo memoria y cierres; --apply-all incluye pantalla con suavizado y voces. --test ya no aplica el parche.");
-        Console.Error.WriteLine("Protección de salida de sala: --check-menu-guard <gbr.exe> | --apply-menu-guard <gbr.exe> | --remove-menu-guard <gbr.exe>. Requiere los hashes exactos admitidos de Syncrash con LAA y Steam vanilla o Community v12. La aplicación normal en Steam vanilla incluye esta protección.");
+        Console.Error.WriteLine("Protección de salida de sala y emparejamiento: --check-menu-guard <gbr.exe> | --apply-menu-guard <gbr.exe> | --remove-menu-guard <gbr.exe>. Requiere los hashes exactos admitidos de Syncrash con LAA y Steam vanilla o Community v12. La aplicación normal en Steam vanilla incluye esta protección.");
         Console.Error.WriteLine("Protección de maldición: --check-curse-guard <gbr.exe> | --apply-curse-guard <gbr.exe> | --remove-curse-guard <gbr.exe>. Requiere Syncrash con LAA ya instalado y los hashes admitidos. La aplicación normal en Steam vanilla incluye esta protección y la reinstala si se retira.");
         return 2;
+    }
+
+    internal static string GuardResult(string command, PatchStatus state)
+    {
+        string guard = MenuGuard.IsCommand(command) ? "Protección de salida de sala y emparejamiento" : "Protección de maldición";
+        bool unchanged = state == PatchStatus.AlreadyInstalled;
+        if (command.StartsWith("--check-", StringComparison.Ordinal))
+            return guard + (unchanged ? " instalada. Comprobación sin cambios." : " aplicable. Comprobación sin cambios.");
+        if (command.StartsWith("--remove-", StringComparison.Ordinal))
+            return guard + (unchanged ? " ya ausente. No se ha modificado ningún archivo." :
+                " retirada. Se conservan las demás protecciones instaladas.");
+        return guard + (unchanged ? " ya instalada. No se ha modificado ningún archivo." :
+            " instalada. No cambia pantalla, voces ni PAK.");
     }
 
     internal static string PatchGameWithVoices(string exePath, bool screen, bool voices, out bool changed)
@@ -200,7 +210,7 @@ internal static class Syncrash
         // numbered values in libraryfolders are paths; nested app IDs are not.
         const string pattern = @"//[^\r\n]*|[{}]|""([^""\r\n]*)""(?:[ \t]*""([^""\r\n]*)""[ \t]*(?=[\r\n}""]|//|$))?";
         int depth = 0;
-        foreach (Match match in Regex.Matches(text, pattern))
+        for (Match match = Regex.Match(text, pattern); match.Success; match = match.NextMatch())
         {
             if (match.Value == "{") { depth++; continue; }
             if (match.Value == "}") { if (depth > 0) depth--; continue; }
@@ -242,7 +252,17 @@ internal static class Syncrash
             });
             if (paths != null) candidates.AddRange(paths);
         }
-        return FindSteamGames(candidates, File.ReadAllText);
+        return FindSteamGames(candidates, ReadSteamMetadata);
+    }
+
+    internal static string ReadSteamMetadata(string path)
+    {
+        using (var stream = File.OpenRead(path))
+        {
+            // These are small text manifests. Skip a corrupt file without materialising it.
+            if (stream.Length > 8 * 1024 * 1024) throw new InvalidDataException("Metadatos de Steam demasiado grandes.");
+            using (var reader = new StreamReader(stream, Encoding.UTF8, true)) return reader.ReadToEnd();
+        }
     }
 
     private static string ReadSteamFile(string apps, string name, Func<string, string> readText)

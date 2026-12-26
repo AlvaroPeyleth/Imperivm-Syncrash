@@ -1,12 +1,12 @@
 # Historial de versiones
 
-## En desarrollo · 26 de diciembre de 2026
+## v1.0.10 · Aplicador 1.0.10.0 · 26 de diciembre de 2026
 
-- [Detección de Steam](docs/FUNCIONAMIENTO.md#cambios-en-desarrollo-desde-v109). Una biblioteca inaccesible deja de ocultar las demás. Se comprueban las listas enlazadas, los nombres de carpeta y el identificador de juego del manifiesto.
-- [Recuperación de voces](docs/FUNCIONAMIENTO.md#recuperación-de-voces). Las operaciones pendientes registran solo las grabaciones confirmadas. Se conservan los WAV ajenos en rutas sin escribir y se facilita el reintento tras un bloqueo temporal. Los registros antiguos que quedaron pendientes requieren revisión manual.
-- [Pantalla adaptable](docs/FUNCIONAMIENTO.md#cambios-en-desarrollo-desde-v109). Se detectan conflictos al terminar el parche base y archivos de solo lectura antes de retirar la pantalla. Si reaparece un componente durante la retirada, se conserva el registro para reintentar.
-- [Compilación reproducible](docs/ENTREGA_ACTUAL.md#reproducir-la-v109-desde-git). El recurso de licencia mantiene el formato de la entrega al compilar desde una copia con LF o CRLF. Una prueba verifica el texto y sus finales de línea.
-- En Windows pasaron las 56 pruebas con y sin los componentes gráficos incrustados. Otros 46 casos de bibliotecas sintéticas comprobaron la detección, incluidos permisos de lectura denegados. Se comprobó por separado que las uniones de directorios en `common` o en la carpeta del juego no devuelven un ejecutable externo. La descarga v1.0.9 sigue sin cambios. Falta probar en una instalación real.
+- [Estabilidad del aplicador](docs/FUNCIONAMIENTO.md#estabilidad-del-aplicador). La búsqueda de Steam se ejecuta en segundo plano, respeta la selección manual y continúa si una biblioteca resulta inaccesible. La ventana descarta respuestas tardías al cerrarse.
+- Antes de sustituir `gbr.exe` se vuelven a verificar el original, el temporal y el PAK. [`--check`](docs/FUNCIONAMIENTO.md#comprobar-las-protecciones) indica cuántas de las seis protecciones reconoce. Las órdenes individuales distinguen una retirada efectiva de una protección que ya estaba ausente.
+- [Pantalla adaptable](docs/FUNCIONAMIENTO.md#recuperación-de-pantalla). Se registran los componentes confirmados, se detectan bloqueos y dependencias ausentes y se activa el cargador al final. Al retirar la opción, el cargador sale primero.
+- [Recuperación de voces](docs/FUNCIONAMIENTO.md#recuperación-de-voces). Se conserva el idioma durante la instalación y se protegen los WAV ajenos al reintentar. Los registros pendientes antiguos de tipo v2 requieren revisión manual.
+- La compilación normaliza la copia temporal de la licencia. Las 82 pruebas de Windows pasaron con y sin los recursos de pantalla. Se conserva el mismo resultado de juego de v1.0.9. [Hashes, pruebas y límites](docs/ENTREGA_ACTUAL.md).
 
 ## v1.0.9 · Aplicador 1.0.9.0 · 13 de octubre de 2026
 

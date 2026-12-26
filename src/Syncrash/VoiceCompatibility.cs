@@ -43,6 +43,7 @@ internal sealed class VoiceRecord
     [DataMember(Name = "language", EmitDefaultValue = false)] public string LegacyLanguage { get; set; }
     [DataMember(Name = "files", EmitDefaultValue = false)] public List<VoiceFile> LegacyFiles { get; set; }
     internal Dictionary<string, VoiceFile> Owned;
+    internal string RecordHash;
 }
 
 internal static class VoiceCompatibility
@@ -122,8 +123,17 @@ internal static class VoiceCompatibility
 
     internal static string SelectedLanguage(string directory)
     {
+        using (var settings = File.OpenRead(SafePath(directory, "Settings.ini")))
+            return ReadLanguage(settings);
+    }
+
+    private static string ReadLanguage(FileStream settings)
+    {
+        if (settings.Length > 1024 * 1024) throw new InvalidDataException("Settings.ini es demasiado grande. Revisa la configuración del juego.");
         string selected = null, section = "";
-        foreach (string raw in File.ReadAllLines(SafePath(directory, "Settings.ini")))
+        string raw;
+        using (var reader = new StreamReader(settings, Encoding.UTF8, true, 1024, true))
+        while ((raw = reader.ReadLine()) != null)
         {
             string line = raw.Trim();
             if (line.StartsWith(";") || line.StartsWith("#")) continue;
@@ -238,10 +248,17 @@ internal static class VoiceCompatibility
     {
         string path = SafePath(directory, Marker);
         if (!Exists(path)) return new VoiceRecord { Owned = Files() };
-        if (new FileInfo(path).Length > 512 * 1024) throw new InvalidDataException("Registro de voces demasiado grande.");
-        byte[] data = File.ReadAllBytes(path);
+        byte[] data;
+        using (var input = new BinaryReader(File.OpenRead(path)))
+        {
+            long length = input.BaseStream.Length;
+            if (length > 512 * 1024) throw new InvalidDataException("Registro de voces demasiado grande.");
+            data = input.ReadBytes((int)length);
+            if (data.Length != length) throw new EndOfStreamException("Registro de voces incompleto.");
+        }
         VoiceRecord record = ReadJson<VoiceRecord>(data);
         if (record == null) throw new InvalidDataException("Registro de voces vacío.");
+        record.RecordHash = PatchEngine.HashBytes(data);
         if (record.Owner == PendingOwner)
         {
             record.Owned = new Progress(catalog).Read(data);
@@ -261,7 +278,8 @@ internal static class VoiceCompatibility
                     file.Hash != candidate.Hash || file.Source != candidate.Source || file.Size != candidate.Size)
                     throw new InvalidDataException("El ensayo anterior no coincide con las voces revisadas.");
             }
-            return new VoiceRecord { Owner = record.Owner, Status = "installed", Target = legacy.Language, Owned = expected };
+            return new VoiceRecord { Owner = record.Owner, Status = "installed", Target = legacy.Language,
+                Owned = expected, RecordHash = record.RecordHash };
         }
         if (record.Owner == Owner && record.Status == "pending")
             throw new InvalidDataException("El registro pendiente anterior no identifica qué voces se escribieron. Se conservan para revisión manual.");
@@ -314,7 +332,14 @@ internal static class VoiceCompatibility
         return complete;
     }
 
-    private static void Publish(string directory, string relative, byte[] data, bool replace)
+    private static void CheckRecord(string directory, string expectedHash)
+    {
+        string path = SafePath(directory, Marker);
+        if ((Exists(path) ? PatchEngine.HashFile(path) : null) != expectedHash)
+            throw new IOException("El registro de voces ha cambiado durante la operación. Revisa los archivos antes de reintentar.");
+    }
+
+    private static void Publish(string directory, string relative, byte[] data, string previousHash)
     {
         string target = SafePath(directory, relative);
         Directory.CreateDirectory(Path.GetDirectoryName(target));
@@ -330,22 +355,29 @@ internal static class VoiceCompatibility
             }
             if (PatchEngine.HashFile(stage) != PatchEngine.HashBytes(data)) throw new IOException("Fallo al preparar el archivo de voces.");
             SafePath(directory, relative);
-            if (replace) File.Replace(stage, target, null);
+            if (previousHash != null)
+            {
+                CheckRecord(directory, previousHash);
+                File.Replace(stage, target, null);
+            }
             else File.Move(stage, target); // Refuse an unowned file appearing after inspection.
         }
         finally { if (created && File.Exists(stage)) File.Delete(stage); }
     }
 
-    private static void UpdateFiles(string directory, VoiceCatalog catalog, VoiceRecord record, VoiceLanguage target,
+    private static string UpdateFiles(string directory, VoiceCatalog catalog, VoiceRecord record, VoiceLanguage target,
         Action checkClosed, Action<int> afterWrite)
     {
         var wanted = Files(target);
         var paths = new HashSet<string>(record.Owned.Keys, StringComparer.OrdinalIgnoreCase);
         paths.UnionWith(wanted.Keys);
         var progress = new Progress(catalog);
-        Publish(directory, Marker, progress.Snapshot(record.Owned.Values), record.Owner != null);
-        using (var journal = new FileStream(SafePath(directory, Marker), FileMode.Open, FileAccess.Write, FileShare.Read))
+        byte[] initial = progress.Snapshot(record.Owned.Values);
+        Publish(directory, Marker, initial, record.RecordHash);
+        using (var journal = new FileStream(SafePath(directory, Marker), FileMode.Open, FileAccess.ReadWrite, FileShare.Read))
         {
+            if (PatchEngine.HashStream(journal) != PatchEngine.HashBytes(initial))
+                throw new IOException("El registro de voces cambió antes de escribir.");
             int step = 0;
             if (afterWrite != null) afterWrite(step++);
             foreach (string key in paths)
@@ -386,11 +418,13 @@ internal static class VoiceCompatibility
                 else if (exists) throw new IOException("Ya existe una voz ajena a Syncrash. Se conserva: " + key);
                 if (desired != null)
                 {
-                    Publish(directory, key, desired.Data, false);
+                    Publish(directory, key, desired.Data, null);
                     progress.Set(journal, desired, true);
                 }
                 if (afterWrite != null) afterWrite(step++);
             }
+            journal.Position = 0;
+            return PatchEngine.HashStream(journal);
         }
     }
 
@@ -400,7 +434,8 @@ internal static class VoiceCompatibility
     {
         checkClosed();
         string folder = SafePath(directory, StateDirectory);
-        if (target == null && !Directory.Exists(folder)) { applyBase(); return false; }
+        if (File.Exists(folder)) throw new IOException("Un archivo impide acceder a la carpeta " + StateDirectory + ".");
+        if (target == null && !Directory.Exists(folder)) { applyBase(); CheckRecord(directory, null); return false; }
         Directory.CreateDirectory(folder);
         using (var gate = new FileStream(SafePath(directory, StateDirectory + "/lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.ReadWrite))
         {
@@ -416,20 +451,25 @@ internal static class VoiceCompatibility
                         if (file.Data == null || PatchEngine.HashBytes(file.Data) != file.Hash)
                             throw new InvalidDataException("Contenido de voz incompleto o alterado.");
                 applyBase();
-                if (record.Owner == null && target == null) return false;
                 checkClosed();
+                CheckRecord(directory, record.RecordHash);
+                if (record.Owner == null && target == null) return false;
                 if (Inspect(directory, record, target, true) && record.Owner == Owner) return false;
                 try
                 {
-                    UpdateFiles(directory, catalog, record, target, checkClosed, afterWrite);
+                    string journalHash = UpdateFiles(directory, catalog, record, target, checkClosed, afterWrite);
                     checkClosed();
-                    if (target == null) File.Delete(SafePath(directory, Marker));
+                    if (target == null)
+                    {
+                        CheckRecord(directory, journalHash);
+                        File.Delete(SafePath(directory, Marker));
+                    }
                     else
                     {
                         // Mark the installation complete only after checking every requested file.
                         foreach (VoiceFile file in target.Files)
                             if (PatchEngine.HashFile(SafePath(directory, file.Destination)) != file.Hash) throw new IOException("Verificación final de voces fallida.");
-                        Publish(directory, Marker, Json(new VoiceRecord { Owner = Owner, Status = "installed", Languages = new List<string> { target.Language }, Target = target.Language }), true);
+                        Publish(directory, Marker, Json(new VoiceRecord { Owner = Owner, Status = "installed", Languages = new List<string> { target.Language }, Target = target.Language }), journalHash);
                     }
                     return true;
                 }
@@ -455,17 +495,16 @@ internal static class VoiceCompatibility
         string directory = GameDirectory(path);
         PatchEngine.RequireGameClosed();
         VoiceCatalog catalog = Catalog();
-        VoiceLanguage target = enabled ? Language(catalog, SelectedLanguage(directory)) : null;
-        if (target != null) LoadAudio(directory, target, catalog.DataHash);
-        string selected = target == null ? "" : target.Language;
-        Action validate = delegate {
-            PatchEngine.RequireGameClosed();
-            if (target != null && SelectedLanguage(directory) != selected)
-                throw new IOException("El idioma ha cambiado durante la operación. Vuelve a aplicar.");
-        };
-        changed = Configure(directory, catalog, target, validate, applyBase, null);
-        return enabled ? "Voces reparadas: " + DisplayLanguage(selected) + ". Si cambias de idioma, vuelve a aplicar Syncrash antes de jugar." :
-            "Reparación de voces desactivada. Se han retirado los archivos registrados por Syncrash.";
+        // Keep the selected language stable on Windows without reopening Settings.ini
+        // for every WAV. Removing voices must also work if the INI no longer exists.
+        using (var settings = enabled ? File.OpenRead(SafePath(directory, "Settings.ini")) : null)
+        {
+            VoiceLanguage target = enabled ? Language(catalog, ReadLanguage(settings)) : null;
+            if (target != null) LoadAudio(directory, target, catalog.DataHash);
+            changed = Configure(directory, catalog, target, PatchEngine.RequireGameClosed, applyBase, null);
+            return enabled ? "Voces reparadas: " + DisplayLanguage(target.Language) + ". Si cambias de idioma, vuelve a aplicar Syncrash antes de jugar." :
+                "Reparación de voces desactivada. Se han retirado los archivos registrados por Syncrash.";
+        }
     }
 
     private static string DisplayLanguage(string value)

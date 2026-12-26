@@ -2,6 +2,8 @@
 
 **13/10/2026 · versión `1.0.9` (aplicador `1.0.9.0`) publicada como experimental.** Estado de entrega y hashes en la [ficha de entrega](ENTREGA_ACTUAL.md). Esta ficha reúne el alcance y las comprobaciones de las dos protecciones online añadidas a las cuatro de v1.0.8.
 
+**Actualización del 26/12/2026.** La v1.0.10 conserva las mismas protecciones y el mismo hash final de `gbr.exe`. En Steam sin mods puedes [comprobar la cobertura](FUNCIONAMIENTO.md#comprobar-las-protecciones) con `--check`. Una retirada individual que ya estaba hecha devuelve el código 3 y lo indica en el mensaje.
+
 ## Fallo y alcance
 
 El registro analizado muestra una lectura inválida de `0x60` en `0x0072BAF5`: la rutina recibe un puntero de conexión nulo y lee un campo sin comprobarlo. La pila y el código de referencia sitúan el acceso en la salida de la sala de preparación de partida. La identificación como `peerLeaveRoomA/W` es una inferencia estática por comparación con el SDK GameSpy, sin símbolos del ejecutable del jugador.
@@ -20,7 +22,7 @@ El flujo normal de v1.0.9 integra seis protecciones y LAA para Steam vanilla. La
 
 Los tres estados ocupan 4.460.544 bytes. Las recetas identifican por hash tanto entrada como resultado; no admiten cualquier ejecutable con direcciones similares.
 
-Con el juego cerrado, usando Syncrash v1.0.9:
+Estas órdenes se ejecutan con el juego cerrado y sirven para v1.0.9 y v1.0.10.
 
 ```powershell
 Syncrash.exe --check-menu-guard 'RUTA/gbr.exe'

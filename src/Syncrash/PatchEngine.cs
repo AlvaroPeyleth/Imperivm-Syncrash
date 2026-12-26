@@ -62,7 +62,7 @@ internal static class PatchEngine
         "e32b83296a76b6b762ff0021a6afbdb1565ed0a1faa32a399b668c529c28363c",
         4460544, 4460544, true);
 
-    private static PatchSpec SelectGameSpec(string currentHash)
+    internal static PatchSpec SelectGameSpec(string currentHash)
     {
         if (currentHash == MenuGuard.Rc1Hash) return MenuGuard.Spec(currentHash, MenuGuard.NewHash, Production.PakHash, "menu-rc1");
         if (currentHash == MenuGuard.Rc1WithoutCurseHash) return MenuGuard.Spec(currentHash, MenuGuard.NewHash, Production.PakHash, "upgrade-rc1-minus");
@@ -76,9 +76,34 @@ internal static class PatchEngine
 
     internal static PatchStatus CheckGame(string path)
     {
+        string hash;
+        return CheckGame(path, out hash);
+    }
+
+    internal static PatchStatus CheckGame(string path, out string verifiedHash)
+    {
         string target = TargetPath(path);
         PatchSpec spec = SelectGameSpec(HashFile(target));
-        return Check(target, spec, LoadEmbeddedRecipe(spec), RequireGameClosed);
+        PatchStatus status = Check(target, spec, LoadEmbeddedRecipe(spec), RequireGameClosed);
+        verifiedHash = status == PatchStatus.AlreadyInstalled ? spec.ResultHash : spec.SourceHash;
+        return status;
+    }
+
+    // Report the state that actually passed CheckCore, including partial RC1 installations.
+    internal static string DescribeProtection(string verifiedHash)
+    {
+        if (verifiedHash == Production.SourceHash)
+            return "0/6 protecciones de Syncrash. El ejecutable de Steam sigue sin parchear.";
+        bool curse = verifiedHash == MenuGuard.OldHash || verifiedHash == MenuGuard.Rc1Hash || verifiedHash == Production.ResultHash;
+        bool match = verifiedHash == MenuGuard.WithoutCurseHash || verifiedHash == Production.ResultHash;
+        bool room = match || verifiedHash == MenuGuard.Rc1Hash || verifiedHash == MenuGuard.Rc1WithoutCurseHash;
+        bool laa = curse || room || verifiedHash == UpgradeLaa.SourceHash;
+        if (!laa && verifiedHash != UpgradeV2.SourceHash)
+            throw new InvalidDataException("No se conoce el estado de las protecciones de este ejecutable.");
+        int total = 3 + (curse ? 1 : 0) + (room ? 1 : 0) + (match ? 1 : 0);
+        return total + "/6 protecciones de Syncrash. Objetos 3/3, maldición " + (curse ? "sí" : "no") +
+            ", salida de sala " + (room ? "sí" : "no") + ", emparejamiento " + (match ? "sí" : "no") +
+            ". Memoria ampliada (LAA) " + (laa ? "sí." : "no.");
     }
 
     internal static PatchStatus ApplyGame(string path)
@@ -89,7 +114,7 @@ internal static class PatchEngine
         return Apply(target, spec, LoadEmbeddedRecipe(spec), RequireGameClosed, null, null);
     }
 
-    private static byte[] LoadEmbeddedRecipe(PatchSpec spec)
+    internal static byte[] LoadEmbeddedRecipe(PatchSpec spec)
     {
         using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(spec.SourceHash == MenuGuard.Rc1Hash ? "Syncrash.menu-rc1" : spec.SourceHash == MenuGuard.Rc1WithoutCurseHash ? "Syncrash.upgrade-rc1-minus" : spec.SourceHash == MenuGuard.OldHash ? "Syncrash.menu-guard" : spec.SourceHash == MenuGuard.WithoutCurseHash ? "Syncrash.curse-with-menu" : spec == UpgradeLaa ? "Syncrash.upgrade-laa" : spec == UpgradeV2 ? "Syncrash.UpgradeV2" : "Syncrash.Recipe"))
         {
@@ -104,7 +129,11 @@ internal static class PatchEngine
 
     internal static string HashFile(string path)
     {
-        using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+        using (var stream = File.OpenRead(path)) return HashStream(stream);
+    }
+
+    internal static string HashStream(Stream stream)
+    {
         using (var sha = SHA256.Create()) return Hex(sha.ComputeHash(stream));
     }
 
@@ -204,17 +233,21 @@ internal static class PatchEngine
     private static PatchStatus CheckCore(string target, PatchSpec spec, byte[] rawRecipe, Action gameClosed)
     {
         string pak = Path.Combine(Path.GetDirectoryName(target), "Packs", "data.pak");
-        if (!File.Exists(pak) || HashFile(pak) != spec.PakHash)
-            throw new InvalidOperationException("Packs/data.pak no coincide con Steam vanilla admitido. No se ha parcheado nada.");
-        gameClosed();
-        string current = HashFile(target);
-        if (current != spec.SourceHash && current != spec.ResultHash)
-            throw new InvalidOperationException("gbr.exe no coincide con el Steam original, Syncrash anterior o el resultado admitido. No se ha parcheado nada.");
-        Recipe recipe = ReadRecipe(rawRecipe, spec);
-        if (current == spec.SourceHash)
-            BuildImage(File.ReadAllBytes(target), recipe, spec);
-        return current == spec.ResultHash ? PatchStatus.AlreadyInstalled :
-            spec.IsUpgrade ? PatchStatus.UpgradeAdmitted : PatchStatus.OriginalAdmitted;
+        // AlreadyInstalled has no second check. Keep the validated PAK open until the decision.
+        using (var data = File.Exists(pak) ? File.OpenRead(pak) : null)
+        {
+            if (data == null || HashStream(data) != spec.PakHash)
+                throw new InvalidOperationException("Packs/data.pak no coincide con Steam vanilla admitido. No se ha parcheado nada.");
+            gameClosed();
+            string current = HashFile(target);
+            if (current != spec.SourceHash && current != spec.ResultHash)
+                throw new InvalidOperationException("gbr.exe no coincide con el Steam original, Syncrash anterior o el resultado admitido. No se ha parcheado nada.");
+            Recipe recipe = ReadRecipe(rawRecipe, spec);
+            if (current == spec.SourceHash)
+                BuildImage(File.ReadAllBytes(target), recipe, spec);
+            return current == spec.ResultHash ? PatchStatus.AlreadyInstalled :
+                spec.IsUpgrade ? PatchStatus.UpgradeAdmitted : PatchStatus.OriginalAdmitted;
+        }
     }
 
     internal static PatchStatus Check(string path, PatchSpec spec, byte[] rawRecipe, Action gameClosed)
@@ -272,16 +305,27 @@ internal static class PatchEngine
                         output.Write(image, 0, image.Length);
                         output.Flush(true);
                     }
-                    if (HashFile(stage) != spec.ResultHash)
-                        throw new IOException("El archivo temporal no coincide con el resultado verificado.");
                     if (beforeReplace != null) beforeReplace();
-                    gameClosed();
-                    if (HashFile(target) != spec.SourceHash || HashFile(pak) != spec.PakHash)
-                        throw new IOException("Steam cambió archivos durante el parcheo. No se ha sustituido gbr.exe.");
-                    File.Replace(stage, target, null);
-                    if (afterReplace != null) afterReplace();
-                    if (HashFile(target) != spec.ResultHash)
-                        throw new IOException("El archivo final no coincide con el resultado verificado.");
+                    using (var data = File.OpenRead(pak))
+                    {
+                        if (HashStream(data) != spec.PakHash)
+                            throw new IOException("Packs/data.pak cambió durante el parcheo. No se ha sustituido gbr.exe.");
+                        gameClosed();
+                        // Check both files after the slow PAK read. Deny writes and renames
+                        // until we must close the two handles for File.Replace.
+                        using (var original = File.OpenRead(target))
+                        {
+                            if (HashStream(original) != spec.SourceHash)
+                                throw new IOException("gbr.exe cambió durante el parcheo. No se ha sustituido.");
+                            if (HashFile(stage) != spec.ResultHash)
+                                throw new IOException("El archivo temporal no coincide con el resultado verificado.");
+                        }
+                        File.Replace(stage, target, null);
+                        stageCreated = false; // The name is free again. Never delete a new file there.
+                        if (afterReplace != null) afterReplace();
+                        if (HashFile(target) != spec.ResultHash)
+                            throw new IOException("El archivo final no coincide con el resultado verificado.");
+                    }
                 }
                 catch (Exception error) { failure = error; }
                 if (stageCreated)

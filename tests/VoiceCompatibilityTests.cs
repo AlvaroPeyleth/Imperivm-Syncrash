@@ -352,6 +352,66 @@ internal static partial class SyncrashTests
         }
     }
 
+    private static void VoiceBlockedStateDirectory()
+    {
+        using (var f = new Fixture())
+        {
+            string path = Path.Combine(f.Root, VoiceCompatibility.StateDirectory);
+            File.WriteAllText(path, "foreign");
+            bool patched = false;
+            Throws<IOException>(() => VoiceCompatibility.Configure(f.Root, VoiceFixture(), null,
+                delegate { }, () => patched = true, null));
+            Assert(!patched && File.ReadAllText(path) == "foreign", "state collision did not block the base patch");
+            Assert(Cli("--remove-voices \"" + f.Target + "\"") == 1, "CLI claimed successful voice removal");
+        }
+    }
+
+    private static void VoiceRecordChangedDuringPatch()
+    {
+        foreach (string operation in new[] { "remove", "switch", "repeat", "new" })
+        using (var f = new Fixture())
+        {
+            var catalog = VoiceFixture();
+            if (operation != "new") Voices(f, catalog, "spanish");
+            var requested = operation == "remove" ? null :
+                VoiceCompatibility.Language(catalog, operation == "repeat" ? "spanish" : "english");
+            string marker = Path.Combine(f.Root, VoiceCompatibility.Marker);
+            Throws<IOException>(() => VoiceCompatibility.Configure(f.Root, catalog, requested, delegate { },
+                () => File.WriteAllText(marker, "foreign"), null));
+            Assert(File.ReadAllText(marker) == "foreign", "overwrote a changed marker");
+            if (operation != "new") AssertVoices(f, catalog, "spanish");
+            else Assert(!File.Exists(VoicePath(f, requested.Files[0])), "file published after a marker collision");
+        }
+    }
+
+    private static void VoiceRecordChangedAfterWrites()
+    {
+        foreach (bool remove in new[] { false, true })
+        using (var f = new Fixture())
+        {
+            var catalog = VoiceFixture();
+            if (remove) Voices(f, catalog, "spanish");
+            string marker = Path.Combine(f.Root, VoiceCompatibility.Marker);
+            bool replace = false;
+            Throws<IOException>(() => VoiceCompatibility.Configure(f.Root, catalog, remove ? null : catalog.Languages[0],
+                delegate { if (replace) File.WriteAllText(marker, "foreign"); }, delegate { },
+                step => { if (step == catalog.Languages[0].Files.Count) replace = true; }));
+            Assert(replace && File.ReadAllText(marker) == "foreign", "replaced or deleted another final marker");
+        }
+    }
+
+    private static void VoiceBoundedSettings()
+    {
+        using (var f = new Fixture())
+        {
+            string path = Path.Combine(f.Root, "Settings.ini");
+            File.WriteAllText(path, "[Language]\r\nDefault=Spanish\r\n", Encoding.Unicode);
+            Assert(VoiceCompatibility.SelectedLanguage(f.Root) == "spanish", "UTF-16 settings");
+            using (var file = File.OpenWrite(path)) file.SetLength(1024 * 1024 + 1);
+            Throws<InvalidDataException>(() => VoiceCompatibility.SelectedLanguage(f.Root));
+        }
+    }
+
     private static void VoiceSettings()
     {
         using (var f = new Fixture())

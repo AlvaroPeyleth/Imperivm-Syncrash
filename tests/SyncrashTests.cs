@@ -21,6 +21,7 @@ internal static partial class SyncrashTests
         Run("Steam skips bad library entries and deduplicates games", SteamLibraries);
         Run("Steam follows linked libraries once and ignores unrelated app IDs", SteamLinkedLibraries);
         Run("Steam read failures stay local to each file", SteamReadFailures);
+        Run("Steam skips oversized manifests and reads Unicode paths", SteamBoundedMetadata);
         Run("Steam rejects invalid installation names and falls back safely", SteamInstallFolders);
         Run("synthetic reconstruction and exact output", Reconstruction);
         Run("read-only check and installed check", ReadOnlyCheck);
@@ -32,12 +33,27 @@ internal static partial class SyncrashTests
         Run("wrong expected output rejected", BadOutput);
         Run("game open and failed process check rejected", ProcessFailures);
         Run("failure before replacement preserves original", BeforeReplaceFailure);
+        Run("altered stage never replaces the executable", EngineChangedStage);
+        Run("PAK remains protected during an installed check", EngineInstalledPak);
+        Run("PAK changes before replacement abort and release locks", EngineChangedPak);
+        Run("PAK stays protected until final verification", EngineFinalPak);
+        Run("replacement blocked by a reader can be retried", EngineLockedTarget);
+        Run("a reused stage path survives replacement", EngineReusedStagePath);
         Run("replacement denied preserves original", ReplaceDenied);
         Run("permission messages preserve file state and nested causes", PermissionMessages);
+        Run("window file selection handles cancellation, shell errors and disposal", () => OnWindowThread(WindowSelection));
+        Run("Steam detection never overwrites a manual choice or a later message", () => OnWindowThread(WindowDetection));
+        Run("Steam detection handles missing games, errors and late closure", () => OnWindowThread(WindowDetectionFailure));
+        Run("window blocks closure and repeat clicks until completion", () => OnWindowThread(WindowBusy));
+        Run("window ignores late patch results and errors after disposal", () => OnWindowThread(WindowDisposed));
+        Run("built window releases its icon and tolerates late events", () => OnWindowThread(WindowResources));
         Run("failure after replacement reports installed state", AfterReplaceFailure);
         Run("same-target concurrent application excluded", ConcurrentApply);
         Run("CLI --check and retired --test do not write", CliReadOnly);
         Run("menu and curse recipe graph pins and inverse deltas", MenuRecipeGraph);
+        Run("all 18 embedded guard recipes reach their expected game states", AllGuardRecipes);
+        Run("protection diagnostics identify all eight supported game states", ProtectionDiagnostics);
+        Run("guard output distinguishes repeated removals and applications", GuardMessages);
         Run("curse guard commands reject unknown inputs without writes", CurseGuardRejection);
         Run("CLI redirected streams without console", CliRedirected);
         Run("embedded MIT license preserves the text and release line endings", EmbeddedLicense);
@@ -52,6 +68,12 @@ internal static partial class SyncrashTests
         Run("screen removal retains the record if a component reappears", ScreenReappearedDuringRemoval);
         Run("screen read-only files block removal before any changes", ScreenReadOnlyRemoval);
         Run("screen install rechecks conflicts after the base patch", ScreenLateConflict);
+        Run("screen never activates after a dependency disappears", ScreenMissingDependency);
+        Run("screen disables the registered loader before repairing missing dependencies", ScreenRepairOrder);
+        Run("screen stops writing if the installation record disappears", ScreenMissingRecord);
+        Run("screen recovery never claims a new identical file after interruption", ScreenUnwrittenClaims);
+        Run("screen removal can retry a locked component", ScreenLockedRemoval);
+        Run("screen waits for a writable record before publishing any component", ScreenLockedRecord);
         Run("screen concurrent install excluded", ScreenConcurrent);
         Run("embedded sources export and no overwrite", EmbeddedSources);
         Run("voice three-language lifecycle and idempotence", VoiceLifecycle);
@@ -64,6 +86,10 @@ internal static partial class SyncrashTests
         Run("voice ambiguous or inconsistent progress is rejected before patching", VoiceBadProgress);
         Run("voice read-only conflicts stop before patching", VoiceReadOnlyRemoval);
         Run("voice install refuses a file blocking a directory before patching", VoiceBlockedDirectory);
+        Run("voice removal rejects a file blocking the state directory", VoiceBlockedStateDirectory);
+        Run("voice operations preserve records changed during the base patch", VoiceRecordChangedDuringPatch);
+        Run("voice operations preserve a replaced final journal", VoiceRecordChangedAfterWrites);
+        Run("voice settings reject excessive sizes and accept UTF-16 BOM", VoiceBoundedSettings);
         Run("voice record survives read and delete locks during removal", VoiceLockedDuringRemoval);
         Run("voice missing files repair and changed pending files survive", VoiceMissingAndModifiedPending);
         Run("voice migration from private prototype", VoiceLegacyMigration);
@@ -89,6 +115,39 @@ internal static partial class SyncrashTests
             string expected = reader.ReadToEnd().Replace("\r\n", "\n").Replace("\n", "\r\n");
             embedded.CopyTo(bytes);
             Assert(utf8.GetString(bytes.ToArray()) == expected, "embedded license differs from the release format");
+        }
+    }
+
+    private static void ProtectionDiagnostics()
+    {
+        string original = PatchEngine.SelectGameSpec("").SourceHash;
+        string early = "752c95a475e62b0d61d88ec9fb7fabc07758cb217ab152d78651385a5de3d2cc";
+        Assert(PatchEngine.DescribeProtection(original).StartsWith("0/6"), "unpatched game");
+        string[] hashes = { early, CurseGuard.BeforeHash, MenuGuard.OldHash, MenuGuard.Rc1WithoutCurseHash,
+            MenuGuard.Rc1Hash, MenuGuard.WithoutCurseHash, MenuGuard.NewHash };
+        int[] counts = { 3, 3, 4, 4, 5, 5, 6 };
+        for (int i = 0; i < hashes.Length; i++)
+        {
+            string message = PatchEngine.DescribeProtection(hashes[i]);
+            Assert(message.StartsWith(counts[i] + "/6") && message.Contains("Objetos 3/3"), "wrong count");
+            Assert(message.Contains("maldición " + (i == 2 || i == 4 || i == 6 ? "sí" : "no")), "curse");
+            Assert(message.Contains("salida de sala " + (i >= 3 ? "sí" : "no")), "room");
+            Assert(message.Contains("emparejamiento " + (i >= 5 ? "sí" : "no")), "matchmaking");
+            Assert(message.Contains("(LAA) " + (i == 0 ? "no" : "sí")), "LAA");
+        }
+        Throws<InvalidDataException>(() => PatchEngine.DescribeProtection("unknown"));
+    }
+
+    private static void GuardMessages()
+    {
+        foreach (string group in new[] { "menu", "curse" })
+        {
+            string suffix = "-" + group + "-guard";
+            string repeat = Syncrash.GuardResult("--remove" + suffix, PatchStatus.AlreadyInstalled);
+            Assert(repeat.Contains("ya ausente") && !repeat.Contains("retirada"), "false removal");
+            Assert(Syncrash.GuardResult("--remove" + suffix, PatchStatus.Applied).Contains("retirada"), "missing removal");
+            Assert(Syncrash.GuardResult("--apply" + suffix, PatchStatus.AlreadyInstalled).Contains("ya instalada"), "false install");
+            Assert(Syncrash.GuardResult("--check" + suffix, PatchStatus.UpgradeAdmitted).Contains("aplicable"), "missing upgrade");
         }
     }
 
@@ -268,6 +327,25 @@ internal static partial class SyncrashTests
                 return File.ReadAllText(path);
             });
             Assert(games.Count == 1 && games[0] == expected, "missed a linked game or accepted a different app");
+        }
+    }
+
+    private static void SteamBoundedMetadata()
+    {
+        using (var f = new Fixture())
+        {
+            string second = Path.Combine(f.Root, "otra");
+            string firstGame = SteamExe(f.Root, SteamDefault);
+            string secondGame = SteamExe(second, "Edición ñ");
+            foreach (string file in new[] { "libraryfolders.vdf", SteamManifest })
+            {
+                string path = Path.Combine(f.Root, "steamapps", file);
+                using (var stream = File.Create(path)) stream.SetLength(8 * 1024 * 1024 + 1);
+                Throws<InvalidDataException>(() => Syncrash.ReadSteamMetadata(path));
+            }
+            File.WriteAllText(Path.Combine(second, "steamapps", SteamManifest), SteamPair("installdir", "Edición ñ"), Encoding.Unicode);
+            var games = Syncrash.FindSteamGames(new[] { f.Root, second }, Syncrash.ReadSteamMetadata);
+            Assert(games.Count == 2 && games.Contains(firstGame) && games.Contains(secondGame), "oversized metadata blocked detection");
         }
     }
 
@@ -493,6 +571,89 @@ internal static partial class SyncrashTests
         }
     }
 
+    private static void EngineChangedStage()
+    {
+        using (var f = new Fixture())
+        {
+            bool replaced = false;
+            Throws<PatchOperationException>(delegate {
+                f.Apply(delegate { }, delegate {
+                    string stage = Directory.GetFiles(f.Root, "gbr.syncrash-stage-*.tmp")[0];
+                    File.WriteAllBytes(stage, new byte[f.Result.Length]);
+                }, delegate { replaced = true; });
+            });
+            Assert(!replaced && Hex(File.ReadAllBytes(f.Target)) == Hex(f.Source) && f.Stages() == 0,
+                "altered stage replaced the original or was left behind");
+        }
+    }
+
+    private static void EngineInstalledPak()
+    {
+        using (var f = new Fixture())
+        {
+            File.WriteAllBytes(f.Target, f.Result);
+            Action tryWrite = delegate { Throws<IOException>(() => File.WriteAllBytes(f.Pak, new byte[] { 0 })); };
+            Assert(f.Check(tryWrite) == PatchStatus.AlreadyInstalled, "installed check failed");
+            Assert(f.Apply(tryWrite, null, null) == PatchStatus.AlreadyInstalled, "installed apply failed");
+            Assert(Hex(File.ReadAllBytes(f.Pak)) == Hex(f.PakData) && f.Stages() == 0, "installed PAK changed");
+        }
+    }
+
+    private static void EngineChangedPak()
+    {
+        using (var f = new Fixture())
+        {
+            byte[] changed = { 9, 8, 7 };
+            Throws<PatchOperationException>(delegate {
+                f.Apply(delegate { }, delegate { File.WriteAllBytes(f.Pak, changed); }, null);
+            });
+            Assert(Hex(File.ReadAllBytes(f.Target)) == Hex(f.Source) &&
+                Hex(File.ReadAllBytes(f.Pak)) == Hex(changed) && f.Stages() == 0, "changed PAK was ignored or overwritten");
+            File.WriteAllBytes(f.Pak, f.PakData);
+            Assert(f.Apply() == PatchStatus.Applied, "retry after PAK recovery failed");
+        }
+    }
+
+    private static void EngineFinalPak()
+    {
+        using (var f = new Fixture())
+        {
+            bool blocked = false;
+            PatchStatus result = f.Apply(delegate { }, null, delegate {
+                try { File.WriteAllBytes(f.Pak, new byte[] { 0 }); }
+                catch (IOException) { blocked = true; }
+            });
+            Assert(blocked && result == PatchStatus.Applied && Hex(File.ReadAllBytes(f.Pak)) == Hex(f.PakData),
+                "reported success with an incompatible PAK");
+            using (File.Open(f.Pak, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
+        }
+    }
+
+    private static void EngineLockedTarget()
+    {
+        using (var f = new Fixture())
+        {
+            using (File.OpenRead(f.Target))
+            {
+                PatchOperationException error = Throws<PatchOperationException>(delegate { f.Apply(); });
+                Assert(error.Message.Contains("original sigue intacto"), "locked destination lost the original state");
+            }
+            Assert(Hex(File.ReadAllBytes(f.Target)) == Hex(f.Source) && f.Stages() == 0, "lock left a partial patch");
+            Assert(f.Apply() == PatchStatus.Applied, "retry after unlocking failed");
+        }
+    }
+
+    private static void EngineReusedStagePath()
+    {
+        using (var f = new Fixture())
+        {
+            string stage = null;
+            f.Apply(delegate { }, delegate { stage = Directory.GetFiles(f.Root, "gbr.syncrash-stage-*.tmp")[0]; },
+                delegate { File.WriteAllText(stage, "foreign"); });
+            Assert(File.Exists(stage) && File.ReadAllText(stage) == "foreign", "cleanup deleted an unrelated file");
+        }
+    }
+
     private static void AfterReplaceFailure()
     {
         using (var f = new Fixture())
@@ -628,6 +789,157 @@ internal static partial class SyncrashTests
             if (!child.WaitForExit(10000)) { child.Kill(); throw new Exception("redirected CLI timed out"); }
             Assert(child.ExitCode == 2 && output.Result == "" && error.Result.StartsWith("Uso: Syncrash.exe"),
                 "redirected CLI failed or unexpected encoding");
+        }
+    }
+
+    // Keep WinForms on its own STA thread. No window is shown and no real game is selected.
+    private static void OnWindowThread(Action test)
+    {
+        Exception failure = null;
+        var thread = new Thread(delegate()
+        {
+            try { test(); }
+            catch (Exception error) { failure = error; }
+        }) { IsBackground = true };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        Assert(thread.Join(30000), "hidden window test timed out: " + test.Method.Name);
+        if (failure != null) throw new Exception("Hidden window test failed", failure);
+    }
+
+    private static System.Windows.Forms.Control WindowControl(SyncrashWindow window, string name)
+    {
+        return (System.Windows.Forms.Control)typeof(SyncrashWindow).GetField(name,
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(window);
+    }
+
+    private static void WindowDetection()
+    {
+        using (var window = new SyncrashWindow())
+        {
+            var path = WindowControl(window, "path");
+            var status = WindowControl(window, "status");
+            var pending = new TaskCompletionSource<List<string>>();
+            Task scan = window.DetectGameAsync(() => pending.Task);
+            Assert(!scan.IsCompleted && WindowControl(window, "browse").Enabled && status.Text.Contains("Buscando"), "blocked search");
+            path.Text = "elección manual ñ";
+            status.Text = "manual";
+            pending.SetResult(new List<string> { "otra ruta" });
+            System.Windows.Forms.Application.DoEvents();
+            scan.GetAwaiter().GetResult();
+            Assert(path.Text == "elección manual ñ" && status.Text == "manual", "manual selection lost");
+            path.Text = "";
+            window.DetectGameAsync(delegate {
+                status.Text = "otro aviso";
+                return Task.FromResult(new List<string> { "encontrado" });
+            }).GetAwaiter().GetResult();
+            Assert(path.Text == "encontrado" && status.Text == "otro aviso", "replaced a more recent status");
+        }
+    }
+
+    private static void WindowDetectionFailure()
+    {
+        using (var window = new SyncrashWindow())
+        {
+            var path = WindowControl(window, "path");
+            var status = WindowControl(window, "status");
+            window.DetectGameAsync(() => Task.FromResult(new List<string>())).GetAwaiter().GetResult();
+            Assert(path.Text == "" && status.Text.Contains("No se encontró"), "no game feedback");
+            window.DetectGameAsync(() => Task.FromResult(new List<string> { "uno", "dos" })).GetAwaiter().GetResult();
+            Assert(path.Text == "" && status.Text.Contains("varias"), "ambiguous automatic selection");
+            window.DetectGameAsync(delegate { throw new UnauthorizedAccessException(); }).GetAwaiter().GetResult();
+            Assert(path.Text == "" && status.Text.Contains("Elegir"), "no recovery after access denial");
+            var pending = new TaskCompletionSource<List<string>>();
+            Task scan = window.DetectGameAsync(() => pending.Task);
+            window.Dispose();
+            pending.SetResult(new List<string> { "late" });
+            System.Windows.Forms.Application.DoEvents();
+            scan.GetAwaiter().GetResult();
+            Assert(!window.IsHandleCreated && path.Text != "late", "late result updated closed window");
+        }
+    }
+
+    private static void WindowSelection()
+    {
+        using (var window = new SyncrashWindow())
+        {
+            var status = WindowControl(window, "status");
+            string before = status.Text;
+            Assert(window.SelectFile(() => null) == null && status.Text == before, "cancellation changed state");
+            Assert(window.SelectFile(delegate { throw new System.ComponentModel.Win32Exception("shell failure"); }) == null &&
+                status.Text.Contains("shell failure"), "shell error lost");
+            Throws<ApplicationException>(() => window.SelectFile(delegate { throw new ApplicationException(); }));
+            Assert(window.SelectFile(() => "prueba ñ") == "prueba ñ", "selection could not be retried");
+            Assert(window.SelectFile(delegate { window.Dispose(); return "late"; }) == null, "late selection accepted");
+            Assert(window.SelectFile(delegate { throw new ApplicationException(); }) == null, "picker opened after disposal");
+        }
+    }
+
+    private static void WindowBusy()
+    {
+        using (var window = new SyncrashWindow())
+        {
+            Assert(window.Handle != IntPtr.Zero && !window.Visible, "expected a hidden window");
+            var apply = WindowControl(window, "apply");
+            var status = WindowControl(window, "status");
+            var pending = new TaskCompletionSource<string>();
+            Task first = window.RunApplyAsync(() => pending.Task);
+            bool repeated = false;
+            window.RunApplyAsync(delegate { repeated = true; return Task.FromResult("duplicate"); }).GetAwaiter().GetResult();
+            window.Close();
+            Assert(!window.IsDisposed && !first.IsCompleted && !apply.Enabled && !repeated, "busy guard failed");
+            pending.SetResult("done");
+            System.Windows.Forms.Application.DoEvents();
+            first.GetAwaiter().GetResult();
+            Assert(apply.Enabled && WindowControl(window, "browse").Enabled && WindowControl(window, "repairVoices").Enabled &&
+                !WindowControl(window, "adaptiveScreen").Enabled && status.Text == "done", "controls not restored");
+            window.RunApplyAsync(delegate { throw new PatchBusyException(); }).GetAwaiter().GetResult();
+            Assert(apply.Enabled && status.Text == new PatchBusyException().Message, "busy error blocked retry");
+            window.Close();
+            Assert(window.IsDisposed, "close remained blocked");
+        }
+    }
+
+    private static void WindowDisposed()
+    {
+        foreach (Exception error in new Exception[] { null, new PatchBusyException(), new IOException("missing file"), new ApplicationException() })
+        using (var window = new SyncrashWindow())
+        {
+            var status = WindowControl(window, "status");
+            var pending = new TaskCompletionSource<string>();
+            Task work = window.RunApplyAsync(() => pending.Task);
+            window.Dispose();
+            string before = status.Text;
+            if (error == null) pending.SetResult("late");
+            else pending.SetException(error);
+            System.Windows.Forms.Application.DoEvents();
+            if (error is ApplicationException) Throws<ApplicationException>(() => work.GetAwaiter().GetResult());
+            else work.GetAwaiter().GetResult();
+            Assert(status.Text == before, "late update reached a disposed control");
+            window.RunApplyAsync(delegate { throw new ApplicationException(); }).GetAwaiter().GetResult();
+        }
+        using (var window = new SyncrashWindow())
+        {
+            var status = WindowControl(window, "status");
+            status.TextChanged += delegate { if (status.Text == "missing file") window.Dispose(); };
+            window.RunApplyAsync(delegate { throw new IOException("missing file"); }).GetAwaiter().GetResult();
+            Assert(window.IsDisposed, "error notification did not exercise owner disposal");
+        }
+    }
+
+    private static void WindowResources()
+    {
+        // Only the application binary embeds the icon and images.
+        var type = System.Reflection.Assembly.LoadFile(Path.GetFullPath(appPath)).GetType("SyncrashWindow", true);
+        using (var window = (System.Windows.Forms.Form)Activator.CreateInstance(type, true))
+        {
+            var icon = window.Icon;
+            Assert(!window.Visible && icon.Handle != IntPtr.Zero, "missing window icon");
+            window.Dispose();
+            Throws<ObjectDisposedException>(() => icon.Handle.ToString());
+            typeof(System.Windows.Forms.Form).GetMethod("OnShown", System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.NonPublic).Invoke(window, new object[] { EventArgs.Empty });
+            Assert(!window.IsHandleCreated, "late event recreated the window");
         }
     }
 }

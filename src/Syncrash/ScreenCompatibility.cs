@@ -15,6 +15,7 @@ internal sealed class ScreenFile
 internal static class ScreenCompatibility
 {
     internal const string MarkerName = "syncrash-screen-installation.txt";
+    private const string MarkerPrefix = "Syncrash-screen-";
     private const string SmoothProfileHash = "17992547c419d5a92f6aa445eb06cdc0be5bbbdbf439132fc93c9859744bc92a";
 
     private static ScreenFile[] ProductionFiles(bool smooth = false)
@@ -39,7 +40,7 @@ internal static class ScreenCompatibility
         legacy[2] = new ScreenFile(legacy[2].Name, "d46109c8cfa9111e33cb4136f605407beef4bbd809047b3a06792ce0e8adabc3");
         string hash = PatchEngine.HashFile(marker);
         foreach (ScreenFile[] files in new[] { ProductionFiles(), ProductionFiles(true), legacy })
-            if (PatchEngine.HashBytes(Marker(files)) == hash) return files;
+            if (Confirmed(files, hash) >= 0) return files;
         throw new IOException("El registro de pantalla no corresponde a una versión admitida. Usa su aplicador original para retirarla.");
     }
 
@@ -53,9 +54,27 @@ internal static class ScreenCompatibility
 
     internal static byte[] Marker(ScreenFile[] files)
     {
-        var text = new StringBuilder("Syncrash-screen-v1\n");
+        return Marker(files, All(files));
+    }
+
+    // The four bits follow the published file order. Completed installations keep
+    // the v1 record so previous releases can still identify and remove them.
+    private static int All(ScreenFile[] files) { return (1 << files.Length) - 1; }
+
+    private static byte[] Marker(ScreenFile[] files, int mask)
+    {
+        var text = new StringBuilder(MarkerPrefix);
+        text.Append(mask == All(files) ? "v1" : "p" + mask.ToString("X")).Append('\n');
         foreach (ScreenFile file in files) text.Append(file.Name).Append(' ').Append(file.Hash).Append('\n');
         return new UTF8Encoding(false).GetBytes(text.ToString());
+    }
+
+    private static int Confirmed(ScreenFile[] files, string hash)
+    {
+        // Only the 16 canonical records for this specific profile are accepted.
+        for (int mask = All(files); mask >= 0; mask--)
+            if (PatchEngine.HashBytes(Marker(files, mask)) == hash) return mask;
+        return -1;
     }
 
     private static bool Exists(string path, bool forRemoval = false)
@@ -70,25 +89,97 @@ internal static class ScreenCompatibility
         return true;
     }
 
-    // Missing registered files may come from an interrupted install or removal.
-    // Preserve changed or unregistered files, even when their names match.
     internal static bool Inspect(string directory, ScreenFile[] files, bool forRemoval = false)
     {
+        int recorded;
+        return InspectFiles(directory, files, forRemoval, out recorded) == All(files);
+    }
+
+    // Missing files can be repaired. An unconfirmed file belongs to someone else,
+    // even if its content is identical to one of the packaged components.
+    private static int InspectFiles(string directory, ScreenFile[] files, bool forRemoval, out int recorded)
+    {
         string marker = Path.Combine(directory, MarkerName);
-        bool owned = Exists(marker, forRemoval);
-        if (owned && PatchEngine.HashFile(marker) != PatchEngine.HashBytes(Marker(files)))
-                throw new IOException("Hay otra configuración de pantalla instalada. Desmarca pantalla y aplica para retirarla; después marca y aplica las nuevas opciones. Los archivos se han conservado.");
-        bool complete = owned;
-        foreach (ScreenFile file in files)
+        recorded = -1;
+        if (Exists(marker, forRemoval))
         {
+            recorded = Confirmed(files, PatchEngine.HashFile(marker));
+            if (recorded < 0)
+                throw new IOException("Hay otra configuración de pantalla instalada. Desmarca pantalla y aplica para retirarla; después marca y aplica las nuevas opciones. Los archivos se han conservado.");
+        }
+        int present = 0;
+        for (int i = 0; i < files.Length; i++)
+        {
+            ScreenFile file = files[i];
             string path = Path.Combine(directory, file.Name);
-            if (!Exists(path, owned && forRemoval)) { complete = false; continue; }
-            if (!owned)
+            if (!Exists(path, recorded >= 0 && forRemoval)) continue;
+            if (recorded < 0 || (recorded & (1 << i)) == 0)
                 throw new IOException("Ya existe " + file.Name + " sin un registro de Syncrash. No se ha sustituido. Retira primero el otro mod o ensayo de pantalla.");
             if (PatchEngine.HashFile(path) != file.Hash)
                 throw new IOException("Ha cambiado " + file.Name + ". No se ha sustituido ni eliminado. Conserva el archivo y revisa la instalación.");
+            present |= 1 << i;
         }
-        return complete;
+        return present;
+    }
+
+    private static void CheckProgress(string directory, ScreenFile[] files, int expected, bool forRemoval)
+    {
+        int recorded;
+        int present = InspectFiles(directory, files, forRemoval, out recorded);
+        if (recorded != expected)
+            throw new IOException("Ha cambiado el registro de pantalla. Se ha detenido la operación.");
+        for (int i = 0; i < files.Length; i++)
+            if (((expected ^ present) & (1 << i)) != 0)
+                throw new IOException("Ha desaparecido " + files[i].Name + " durante la operación de pantalla.");
+    }
+
+    private static void Record(string directory, ScreenFile[] files, int previous, int next)
+    {
+        if (previous != next)
+            Publish(Path.Combine(directory, MarkerName), Marker(files, next), previous < 0 ? null : Marker(files, previous));
+    }
+
+    private static int PublishComponent(string directory, ScreenFile[] files, int confirmed, int index)
+    {
+        int next = confirmed | (1 << index);
+        string marker = Path.Combine(directory, MarkerName);
+        if (!Exists(marker, true)) throw new IOException("Falta el registro de pantalla.");
+        // A shared reader can block replacement of the record. Acquire write access
+        // before publishing anything and hold it while confirming the new file.
+        using (var journal = File.Open(marker, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            byte[] expected = Marker(files, confirmed);
+            byte[] updated = Marker(files, next);
+            if (updated.Length != expected.Length || PatchEngine.HashStream(journal) != PatchEngine.HashBytes(expected))
+                throw new IOException("Ha cambiado el registro de pantalla. Se conserva.");
+            Publish(Path.Combine(directory, files[index].Name), files[index].Data);
+            // Only the two ASCII bytes p0..pE or v1 differ. Leave the file list untouched.
+            journal.Position = MarkerPrefix.Length;
+            journal.Write(updated, MarkerPrefix.Length, 2);
+            journal.Flush(true);
+        }
+        return next;
+    }
+
+    private static int RemoveFile(string directory, ScreenFile[] files, int confirmed, int index)
+    {
+        int next = confirmed & ~(1 << index);
+        if (next == confirmed) return confirmed;
+        string path = Path.Combine(directory, files[index].Name);
+        // Withdraw the claim before deleting. Never claim a file created after a crash.
+        Record(directory, files, confirmed, next);
+        if (!Exists(path, true)) return next;
+        if (PatchEngine.HashFile(path) != files[index].Hash)
+            throw new IOException("Ha cambiado " + files[index].Name + ". Se conserva.");
+        try { File.Delete(path); }
+        catch (Exception error)
+        {
+            if ((error is IOException || error is UnauthorizedAccessException) &&
+                Exists(path) && PatchEngine.HashFile(path) == files[index].Hash)
+                Record(directory, files, next, confirmed);
+            throw;
+        }
+        return next;
     }
 
     private static Mutex Lock(string directory)
@@ -105,7 +196,7 @@ internal static class ScreenCompatibility
         if (!acquired) throw new PatchBusyException();
     }
 
-    private static void Publish(string path, byte[] data)
+    private static void Publish(string path, byte[] data, byte[] previous = null)
     {
         string stage = path + ".syncrash-" + Guid.NewGuid().ToString("N") + ".tmp";
         bool created = false;
@@ -119,7 +210,13 @@ internal static class ScreenCompatibility
             }
             if (PatchEngine.HashFile(stage) != PatchEngine.HashBytes(data))
                 throw new IOException("No coincide el archivo temporal de pantalla.");
-            File.Move(stage, path); // Never replace an existing file, including a racing writer.
+            if (previous == null) File.Move(stage, path);
+            else
+            {
+                if (!Exists(path, true) || PatchEngine.HashFile(path) != PatchEngine.HashBytes(previous))
+                    throw new IOException("Ha cambiado el registro de pantalla. No se ha sustituido.");
+                File.Replace(stage, path, null);
+            }
         }
         finally { if (created && File.Exists(stage)) File.Delete(stage); }
     }
@@ -197,16 +294,20 @@ internal static class ScreenCompatibility
         complete = status == PatchStatus.AlreadyInstalled && screen;
         string game = status == PatchStatus.AlreadyInstalled ? "Parche LAA instalado." :
             status == PatchStatus.UpgradeAdmitted ? "Puedes actualizar esta versión anterior de Syncrash." : "La instalación original de Steam es compatible.";
-        return game + (screen ? " Pantalla adaptable instalada" + (files[1].Hash == SmoothProfileHash ? " con suavizado." : ".") : " Pantalla adaptable opcional no instalada o incompleta.") +
-            " No se ha modificado ningún archivo.";
+        string detail = screen ? " Pantalla adaptable instalada" + (files[1].Hash == SmoothProfileHash ? " con suavizado." : ".") :
+            !Exists(Path.Combine(directory, MarkerName)) ? " Pantalla adaptable opcional no instalada." :
+            NeedsProxyRepair(directory) ? " Pantalla incompleta con winmm.dll activo. Repara o retira la pantalla antes de abrir el juego." :
+            " Pantalla adaptable incompleta. Vuelve a aplicar o retírala con el juego cerrado.";
+        return game + detail + " No se ha modificado ningún archivo.";
     }
 
     internal static string RemoveGame(string path)
     {
         PatchEngine.CheckGame(path);
         string directory = GameDirectory(path);
-        Remove(directory, InstalledFiles(directory), () => PatchEngine.CheckGame(path), null);
-        return "Archivos de pantalla retirados. Se conserva el parche de memoria y cierres; el juego recupera su modo de pantalla original.";
+        bool changed = Remove(directory, InstalledFiles(directory), () => PatchEngine.CheckGame(path), null);
+        return changed ? "Archivos de pantalla retirados. Se conserva gbr.exe sin cambios." :
+            "No hay pantalla de Syncrash registrada. No se ha modificado ningún archivo.";
     }
 
     internal static string ConfigureGame(string path, bool enabled, out bool changed)
@@ -219,6 +320,14 @@ internal static class ScreenCompatibility
         return "Ampliación de memoria y protección de cierres instaladas. Pantalla adaptable desactivada.";
     }
 
+    // Called after Inspect has validated ownership and the exact installed hashes.
+    // An interrupted repair must not leave the loader enabled without its DLL or profile.
+    private static bool NeedsProxyRepair(string directory)
+    {
+        return Exists(Path.Combine(directory, "winmm.dll")) &&
+            (!Exists(Path.Combine(directory, "dxwnd.dll")) || !Exists(Path.Combine(directory, "dxwnd.dxw")));
+    }
+
     // Tests pass fixture files; production uses the pinned hashes.
     internal static bool Install(string directory, ScreenFile[] files, Func<PatchStatus> patch,
         Action gameClosed, Action<int> beforePublish)
@@ -229,7 +338,13 @@ internal static class ScreenCompatibility
             try
             {
                 gameClosed();
-                Inspect(directory, files);
+                int recorded;
+                int present = InspectFiles(directory, files, false, out recorded);
+                if (present != All(files) && recorded >= 0)
+                {
+                    Exists(Path.Combine(directory, MarkerName), true);
+                    if (NeedsProxyRepair(directory)) Exists(Path.Combine(directory, "winmm.dll"), true);
+                }
                 foreach (ScreenFile file in files)
                     if (file.Data == null || PatchEngine.HashBytes(file.Data) != file.Hash)
                         throw new IOException("Componente de pantalla incompleto o alterado: " + file.Name);
@@ -237,19 +352,23 @@ internal static class ScreenCompatibility
                 try
                 {
                     gameClosed();
-                    // A file may have appeared while the base patch was being applied.
-                    if (Inspect(directory, files)) return patched != PatchStatus.AlreadyInstalled;
-                    string marker = Path.Combine(directory, MarkerName);
-                    if (!Exists(marker)) Publish(marker, Marker(files));
+                    int currentRecord;
+                    int confirmed = InspectFiles(directory, files, false, out currentRecord);
+                    if (currentRecord != recorded || (confirmed & ~present) != 0)
+                        throw new IOException("La configuración de pantalla cambió durante el parcheo. Revisa los archivos.");
+                    if (confirmed == All(files)) return patched != PatchStatus.AlreadyInstalled;
+                    Record(directory, files, recorded, confirmed);
+                    if (NeedsProxyRepair(directory))
+                        confirmed = RemoveFile(directory, files, confirmed, files.Length - 1);
                     for (int i = 0; i < files.Length; i++)
                     {
                         if (beforePublish != null) beforePublish(i);
                         gameClosed();
-                        Inspect(directory, files);
-                        string destination = Path.Combine(directory, files[i].Name);
-                        if (!Exists(destination)) Publish(destination, files[i].Data);
+                        CheckProgress(directory, files, confirmed, false);
+                        if ((confirmed & (1 << i)) != 0) continue;
+                        confirmed = PublishComponent(directory, files, confirmed, i);
                     }
-                    if (!Inspect(directory, files)) throw new IOException("Faltan archivos tras instalar la pantalla.");
+                    CheckProgress(directory, files, All(files), false);
                     return true;
                 }
                 catch (Exception error)
@@ -271,27 +390,28 @@ internal static class ScreenCompatibility
             try
             {
                 gameClosed();
-                Inspect(directory, files, true); // Check the whole file set before patching or deleting.
+                int recorded;
+                int present = InspectFiles(directory, files, true, out recorded);
                 string marker = Path.Combine(directory, MarkerName);
-                bool owned = Exists(marker);
                 bool patched = patch != null && patch() != PatchStatus.AlreadyInstalled;
-                if (!owned) return patched;
+                int currentRecord;
+                int confirmed = InspectFiles(directory, files, true, out currentRecord);
+                if (currentRecord != recorded || (confirmed & ~present) != 0)
+                    throw new IOException("La configuración de pantalla cambió durante el parcheo. Revisa los archivos.");
+                if (recorded < 0) return patched;
                 try
                 {
+                    gameClosed();
+                    Record(directory, files, recorded, confirmed);
                     // Remove the loading proxy first; keep the record until removal finishes.
                     for (int i = files.Length - 1; i >= 0; i--)
                     {
                         if (beforeDelete != null) beforeDelete(i);
                         gameClosed();
-                        Inspect(directory, files);
-                        string file = Path.Combine(directory, files[i].Name);
-                        if (Exists(file)) File.Delete(file);
+                        CheckProgress(directory, files, confirmed, true);
+                        confirmed = RemoveFile(directory, files, confirmed, i);
                     }
-                    Inspect(directory, files);
-                    // Inspect also accepts partial installations. Removal requires every file to be gone.
-                    foreach (ScreenFile file in files)
-                        if (Exists(Path.Combine(directory, file.Name)))
-                            throw new IOException("Ha reaparecido " + file.Name + " durante la retirada de pantalla.");
+                    CheckProgress(directory, files, 0, true);
                     File.Delete(marker);
                     return true;
                 }

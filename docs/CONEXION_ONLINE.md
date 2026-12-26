@@ -1,6 +1,6 @@
 # Propuesta: conexión online automática
 
-**27/09/2026 · Diseño preparado; implementación y pruebas de red pendientes.** El [estado de entrega](ENTREGA_ACTUAL.md) identifica la versión vigente; v1.0.9 no incluye conexión online automática. Esta función todavía no está en el aplicador ni en la descarga. Aquí se recoge lo que queremos probar y qué debe funcionar antes de ofrecer un piloto. No hay un candidato de esta función.
+**27/09/2026 · Diseño preparado; implementación y pruebas de red pendientes.** La [versión actual](ENTREGA_ACTUAL.md) no incluye conexión online automática. Aquí se recoge lo que queremos probar y qué debe funcionar antes de ofrecer un piloto. No hay un candidato de esta función.
 
 ## Objetivo y límites
 

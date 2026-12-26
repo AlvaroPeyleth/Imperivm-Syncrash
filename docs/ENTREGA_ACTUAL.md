@@ -1,5 +1,25 @@
 # Syncrash · Ficha de entrega
 
+## Candidata v1.0.10 · 26/12/2026
+
+Esta revisión experimental mejora la [estabilidad del aplicador](FUNCIONAMIENTO.md#estabilidad-del-aplicador) y añade el [diagnóstico de las seis protecciones](FUNCIONAMIENTO.md#comprobar-las-protecciones). Mantiene las mismas recetas del juego y los componentes gráficos de v1.0.9. La aplicación general está destinada a **Steam sin mods**.
+
+| Dato | Valor |
+| --- | --- |
+| Aplicador | 1.0.10.0 · informativa 1.0.10 · `Syncrash.exe` |
+| Tamaño | 18.622.976 bytes |
+| SHA256 del EXE | `9eb767530ecade74d957a835a0bab604b4ef934e4474920b4c79c43955e058f6` |
+| SHA256 de `gbr.exe` con seis protecciones y LAA | `f34b4684bf65eab26fa7e6f65ec5ffd196846d7fb4f0c0501a620cf9f280db04` |
+
+**Comprobaciones en Windows.** Pasaron las 82 pruebas automáticas tanto en la compilación base como en la completa. Incluyen las 18 recetas incrustadas, la sustitución del ejecutable, bloqueos del registro, dependencias de pantalla, recuperación de voces y respuestas tardías de la ventana. Durante el desarrollo se comprobaron además 46 casos de bibliotecas Steam sintéticas, incluidos permisos denegados, y se ensayó la exclusión de uniones de directorios.
+
+**301 operaciones por línea de órdenes con el EXE completo.**
+
+- Las 262 comprobaciones de las protecciones sobre 153 copias aisladas dieron el resultado previsto. Se incluyeron Steam, las órdenes individuales de Community v12 y un mod incompatible. Los 94 rechazos previstos conservaron el ejecutable. Ninguna operación cambió el PAK.
+- Se completaron otras 39 operaciones de pantalla y voces en español, italiano e inglés. En una ejecución adicional se interrumpió la instalación de voces tras confirmar 12 WAV y se comprobó la recuperación conservando un archivo ajeno.
+
+**Límites.** Estas pruebas verifican los archivos y el comportamiento del aplicador. No se inició el juego ni se probaron partidas, reconexión o continuidad multijugador con esta versión. Los [escenarios de sala y emparejamiento](SALIDA_SALA_EXPERIMENTAL.md) conservan su validación histórica. La recuperación de desincronizaciones sigue pendiente.
+
 ## Entrega actual: v1.0.9 · 13/10/2026
 
 Añade dos protecciones online: salida de sala y detención de emparejamiento, con seis protecciones de cierres en total. Conserva LAA, pantalla adaptable y voces. [Funcionamiento, mantenimiento y límites](SALIDA_SALA_EXPERIMENTAL.md).
@@ -19,7 +39,7 @@ Añade dos protecciones online: salida de sala y detención de emparejamiento, c
 
 El 26/12/2026 se volvió a compilar el código del aplicador con los nueve recursos de pantalla verificados y el SDK 8.0.400. En el tag original, Git entrega `LICENSE` con finales de línea LF. El recurso `Syncrash.License` de la descarga usa CRLF. Con LF, tanto PowerShell 7.6.5 como 7.7.1 dieron el SHA256 `a5ed13a5f972263f32f819db34fe4aff1997d36711e6560a305149743158988c`.
 
-Para reproducir el EXE histórico con el script de ese tag, usa una copia de trabajo aislada y prepara únicamente la licencia MIT de la raíz en UTF-8 sin BOM con finales CRLF. Al hacerlo se obtuvo el SHA256 publicado de la tabla. El script en desarrollo normaliza la copia temporal que incrusta, sin editar la licencia del repositorio. Los cambios posteriores del aplicador tienen sus propios hashes.
+Para reproducir el EXE histórico con el script de ese tag, usa una copia de trabajo aislada y prepara únicamente la licencia MIT de la raíz en UTF-8 sin BOM con finales CRLF. Al hacerlo se obtuvo el SHA256 publicado de la tabla. Desde v1.0.10 el script normaliza la copia temporal que incrusta, sin editar la licencia del repositorio. Los cambios posteriores del aplicador tienen sus propios hashes.
 
 ## Histórico: v1.0.8 · 09/10/2026
 

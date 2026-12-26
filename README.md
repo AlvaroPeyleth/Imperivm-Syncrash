@@ -15,15 +15,15 @@
 
 Syncrash es un parche independiente para **Imperivm RTC: HD Edition — Great Battles of Rome**, pensado para la edición de Steam sin mods (**Steam vanilla**). El proyecto investiga los cierres y las desincronizaciones del juego.
 
-**Es experimental.** La versión 1.0.9 reúne seis protecciones de cierres, pero no evita todos los fallos ni corrige todavía las desincronizaciones. Si lo pruebas, cuéntanos cómo te va.
+**Syncrash v1.0.10 · Estabilidad y recuperación.** La ventana responde mientras busca el juego. El aplicador verifica el archivo temporal justo antes de sustituir `gbr.exe` y permite retomar la instalación de pantalla y voces tras una interrupción. [Consulta la versión distribuida y su hash](docs/ENTREGA_ACTUAL.md).
 
-**v1.0.9 publicada:** añade [protecciones de salida de sala y emparejamiento](docs/SALIDA_SALA_EXPERIMENTAL.md). Falta validar la salida y la entrada posterior en otra sala.
+**Sigue siendo experimental.** Conserva las seis protecciones de v1.0.9. Si ya tenías las seis y la memoria ampliada, el ejecutable del juego queda igual. Esta actualización mejora el aplicador. No resuelve todos los cierres ni las desincronizaciones.
 
 La [recuperación de partidas tras un desync](docs/RECUPERACION_DESYNC.md) tiene una evaluación inicial de viabilidad; todavía no está implementada ni validada en multijugador.
 
 La [protección al retirar una maldición](docs/MALDICION_EXPERIMENTAL.md) está incluida por defecto desde v1.0.8, con retirada individual; la continuidad en partida y multijugador sigue pendiente de comprobar.
 
-La [versión actual, v1.0.9](docs/ENTREGA_ACTUAL.md) amplía la memoria disponible y añade pantalla adaptable con suavizado y reparación de voces en español, italiano e inglés. Pantalla y voces vienen **marcadas por defecto**; puedes quitar cualquiera de las dos. Solo necesitas **Syncrash.exe** para aplicar el parche. Después abres el juego como siempre, también desde `gbr.exe`.
+Syncrash amplía la memoria disponible y ofrece pantalla adaptable con suavizado y reparación de voces en español, italiano e inglés. Las dos opciones vienen **marcadas por defecto** y puedes quitar cualquiera de ellas. Solo necesitas **Syncrash.exe** para aplicar el parche. Después abres el juego como siempre, también desde `gbr.exe`.
 
 **El código, las recetas del parche y las instrucciones de compilación son públicos.** Puedes revisarlos y generar tu propia versión: [código y transparencia](docs/SEGURIDAD.md).
 
@@ -42,7 +42,7 @@ Puedes aplicarlo al juego original o actualizar un parche anterior reconocido. S
 
 **Si cambias de idioma:** cierra el juego y vuelve a aplicar Syncrash antes de jugar para actualizar las voces.
 
-**Si la reparación de voces se interrumpe en v1.0.9**, guarda aparte los WAV de otros mods antes de reintentar o retirar. El registro pendiente de esa versión puede incluir rutas en las que aún no ha escrito. Consulta la [corrección en desarrollo y cómo recuperar las voces](docs/FUNCIONAMIENTO.md#recuperación-de-voces).
+**Si una instalación se interrumpe**, deja cerrado el juego y vuelve a aplicar las mismas opciones. Si aparece un conflicto, conserva el archivo indicado y comprueba su procedencia. Un registro pendiente de voces de v1.0.9 requiere [revisión manual](docs/FUNCIONAMIENTO.md#recuperación-de-voces). Las instalaciones terminadas siguen siendo válidas.
 
 **Para quitarlo:** desmarca **Añadir pantalla adaptable** y **Reparar voces de unidades**, aplica y después verifica archivos en Steam para recuperar también `gbr.exe`. Puedes retirar solo una función desmarcando su casilla. Steam no elimina por sí solo los WAV añadidos. Syncrash no crea copia de `gbr.exe`.
 
@@ -62,7 +62,7 @@ Recomendamos que todos utilicen la misma versión de Syncrash. Las pruebas mixta
 | Pantalla adaptable | Opcional, con suavizado GPU y márgenes negros; conserva el escritorio. |
 | Voces de unidades | Opcional, en español, italiano e inglés, desde los PAK del jugador sin modificarlos. Falta escuchar todas las voces en partida. |
 | Desincronizaciones | En investigación; v1 no incorpora una corrección de desync. |
-| Conexión online automática | [Propuesta y pruebas planificadas](docs/CONEXION_ONLINE.md) para una futura casilla opcional. No incluida en v1.0.9. |
+| Conexión online automática | [Propuesta y pruebas planificadas](docs/CONEXION_ONLINE.md) para una futura casilla opcional. Sigue pendiente. |
 | Community Mod | Interfaz general desactivada. El v12 exacto admite solo el [mantenimiento individual de protecciones por CLI](docs/SALIDA_SALA_EXPERIMENTAL.md#archivos-y-mantenimiento-individual). |
 | Otros mods | Sin compatibilidad validada. |
 
@@ -79,7 +79,9 @@ El aplicador contiene las diferencias necesarias, **no el ejecutable completo de
 
 ## Pruebas de estabilidad
 
-La validación de v1.0.9 se identifica en su [ficha](docs/SALIDA_SALA_EXPERIMENTAL.md), con hashes y alcance de cada ensayo. Las pruebas de v1.0.8 conservan su evidencia histórica. Las pruebas sobre copias reales del juego de v1.0.6 y las partidas de v1.0.4 conservan sus resultados históricos. El prototipo de voces en español recibió comentarios favorables. **Falta escuchar todas las voces en italiano e inglés y probar el multijugador con voces.** [Evidencia y alcance](docs/SALIDA_SALA_EXPERIMENTAL.md).
+Con el juego cerrado, puedes [comprobar las protecciones instaladas](docs/FUNCIONAMIENTO.md#comprobar-las-protecciones) sin cambiar archivos. El diagnóstico distingue las tres comprobaciones de objetos, la retirada de maldición, la salida de sala y la cancelación del emparejamiento.
+
+La [ficha de entrega](docs/ENTREGA_ACTUAL.md) recoge las comprobaciones del aplicador. Queda validar la continuidad en partida, la salida y reentrada en salas y el multijugador. Las pruebas históricas de [menús online](docs/SALIDA_SALA_EXPERIMENTAL.md) y [maldición](docs/MALDICION_EXPERIMENTAL.md) se mantienen con su alcance original.
 
 ## Ayuda a mejorar Syncrash
 
@@ -126,6 +128,6 @@ En Windows, con **PowerShell 7.6.5 (`pwsh`)**, .NET SDK `8.0.400` y referencias 
 & ./scripts/compare-builds.ps1 -OutputDirectory ./work/mi-comparacion
 ```
 
-Los comandos generan una compilación de desarrollo con seis protecciones de cierres y voces, sin pantalla. Conserva la numeración `1.0.9` y contiene [cambios aún sin publicar](docs/FUNCIONAMIENTO.md#cambios-en-desarrollo-desde-v109). Para el EXE completo, añade `-ScreenBundleDirectory <bundle revisado>` a cada comando. El proceso comprueba por hash los componentes, perfiles y fuentes antes de incrustarlos. No descarga dependencias ni sobrescribe un EXE existente. Consulta la [ficha de la entrega publicada](docs/ENTREGA_ACTUAL.md) para verificar la descarga.
+Los comandos generan una compilación de desarrollo con las seis protecciones y voces, sin pantalla. Para el EXE completo, añade `-ScreenBundleDirectory <bundle revisado>` a cada comando. El proceso comprueba por hash los componentes, perfiles y fuentes antes de incrustarlos. No descarga dependencias ni sobrescribe un EXE existente. Consulta la [ficha de entrega](docs/ENTREGA_ACTUAL.md) para verificar la descarga.
 
 [Funcionamiento](docs/FUNCIONAMIENTO.md) · [Transparencia](docs/TRANSPARENCIA.md) · [Cambios](CHANGELOG.md) · [Hoja de ruta](docs/ROADMAP.md) · [Plan de pruebas](docs/PLAN_DE_EJECUCION.md)

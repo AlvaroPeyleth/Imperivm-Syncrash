@@ -1,6 +1,6 @@
 # Cómo funciona el parche
 
-**v1.0.9 publicada · 13/10/2026:** incluye las [protecciones de salida de sala y emparejamiento](SALIDA_SALA_EXPERIMENTAL.md). Entrega experimental disponible; [hashes y comprobaciones](ENTREGA_ACTUAL.md).
+**v1.0.10 · 26/12/2026.** El aplicador mejora la recuperación tras interrupciones y conserva los seis puntos protegidos del juego. [Estado, hashes y comprobaciones](ENTREGA_ACTUAL.md).
 
 ## La protección de cierres
 
@@ -55,23 +55,45 @@ La [ficha de v1.0.6](CANDIDATO_1.0.6.md) identifica su binario y las pruebas de 
 
 Disponible desde [v1.0.6](CANDIDATO_1.0.6.md), publicada el 28/09/2026. La ficha histórica de v1.0.5 conserva su anterior botón de restauración. El trabajo online sigue pendiente.
 
-## Cambios en desarrollo desde v1.0.9
+## Comprobar las protecciones
 
-Estos cambios del código fuente aún no forman parte de la [descarga publicada](ENTREGA_ACTUAL.md).
+En PowerShell, abre la carpeta de Syncrash, cierra el juego y sustituye la ruta de ejemplo por la del ejecutable. Estas órdenes son de solo lectura.
 
-**Detección de Steam.** La ventana y `--detect-only` recorren las bibliotecas enlazadas, incluidas las listas antiguas con rutas numeradas. Cada biblioteca se consulta una sola vez. Un archivo bloqueado, una ruta inválida o un permiso denegado ya no interrumpen la búsqueda en las demás bibliotecas.
+```powershell
+& .\Syncrash.exe --check 'C:\Juegos\Imperivm\gbr.exe' | Out-Host
+& .\Syncrash.exe --check-screen 'C:\Juegos\Imperivm\gbr.exe' | Out-Host
+& .\Syncrash.exe --check-voices 'C:\Juegos\Imperivm\gbr.exe' | Out-Host
+```
+
+`--check` comprueba la instalación Steam vanilla y muestra la cobertura del ejecutable por su hash verificado. El original indica 0/6. El estado completo indica 6/6 y memoria ampliada (LAA). Si faltan protecciones, la aplicación normal instala el conjunto completo. Las comprobaciones de pantalla y voces se hacen por separado. Un resultado 6/6 identifica el contenido del archivo y no predice la estabilidad de una partida.
+
+El código de salida 3 significa que el estado solicitado ya se cumple. El 0 indica una comprobación aplicable o una operación realizada. El 1 señala un error y el 2 un uso incorrecto. Ante otra operación en curso, espera a que termine antes de reintentar.
+
+## Estabilidad del aplicador
+
+La búsqueda de Steam se ejecuta en segundo plano. Puedes elegir `gbr.exe` sin esperar y el resultado automático respeta tu selección. Una ventana cerrada descarta los resultados tardíos. Si falla el selector, se puede reintentar.
+
+Antes de sustituir `gbr.exe`, el aplicador comprueba de nuevo los hashes del archivo original, del temporal y de `Packs/data.pak`. Mantiene el PAK abierto para lectura hasta verificar el resultado. Si se detecta un cambio o bloqueo, consulta el mensaje antes de reintentar. Estas comprobaciones no impiden cambios externos después de cerrar los archivos.
+
+**Detección de Steam.** La ventana y `--detect-only` recorren las bibliotecas enlazadas, incluidas las listas antiguas con rutas numeradas. Cada biblioteca se consulta una sola vez. Si una lista o manifiesto está bloqueado, resulta inaccesible o supera los 8 MiB, se omite ese archivo y la búsqueda continúa.
 
 Se da prioridad a la carpeta del manifiesto de Imperivm. Si indica otro juego, falta el ejecutable o el nombre no es válido, se prueba la carpeta habitual. La detección automática omite los enlaces en `common`, la carpeta del juego y `gbr.exe`. Si no encuentra tu instalación, usa **Elegir…**. Encontrar una ruta no demuestra que la edición sea compatible. Al aplicar se siguen comprobando los mismos archivos y hashes.
 
-**Pantalla adaptable.** Antes de retirar la pantalla, Syncrash comprueba si el registro o alguno de sus componentes es de solo lectura. En ese caso se detiene antes de aplicar el parche base o de retirar el primer archivo. Al instalar, vuelve a comprobar los destinos después de aplicar el parche base y antes de registrar los componentes.
+### Recuperación de pantalla
 
-Si un componente reaparece durante la retirada, Syncrash avisa y conserva el registro. Mantén el juego cerrado, comprueba qué ha restaurado el archivo y vuelve a aplicar con la casilla desmarcada. Si has modificado el archivo, guarda tu copia antes de reintentar. Estas comprobaciones no impiden que otros programas escriban después de la última revisión.
+Syncrash activa `winmm.dll` al final y la retira primero. Si está registrada y falta `dxwnd.dll` o su perfil, `--check-screen` avisa. Mantén cerrado el juego. Al reparar, Syncrash desactiva el cargador mientras repone sus dependencias. También puedes desmarcar la pantalla y aplicar para retirarla.
+
+El registro `syncrash-screen-installation.txt` identifica los componentes confirmados. Durante una operación, los estados `p0` a `pE` representan el subconjunto confirmado de licencia, perfil, DLL y cargador. Una instalación completa conserva el formato `v1`. No edites ese registro. Si está bloqueado o es de solo lectura, libera el bloqueo antes de reintentar.
+
+Si reaparece un archivo retirado o queda uno escrito sin confirmar, Syncrash se detiene y conserva el archivo. Comprueba su procedencia y guárdalo aparte antes de reintentar. En un registro antiguo `v1` incompleto no se puede distinguir un archivo ajeno idéntico de uno ya instalado.
 
 ### Recuperación de voces
 
 En v1.0.9 una interrupción puede dejar registradas rutas en las que Syncrash aún no escribió. Al retirar las voces, se podía borrar un WAV que alguien hubiera colocado allí después si coincidía con el catálogo. Se reprodujo en una instalación inicial en español y al pasar de español a inglés.
 
-El aplicador en desarrollo guarda en `.syncrash-voices/manifest.json` qué WAV ha confirmado, con una marca por entrada del catálogo. El registro pendiente v3 vincula cada marca al orden, la ruta y el contenido del catálogo. Se marca un archivo después de escribirlo y se retira la marca antes de borrarlo. Se verifica el contenido antes de recuperar una operación. Los archivos de solo lectura que habría que modificar y las carpetas bloqueadas por archivos se detectan antes del parche base.
+Desde v1.0.10, `.syncrash-voices/manifest.json` guarda qué WAV se han confirmado. El registro pendiente v3 vincula cada marca al orden, la ruta y el contenido del catálogo. Se marca un archivo después de escribirlo y se retira la marca antes de borrarlo. Si cambia el registro, la operación se detiene. Los archivos de solo lectura que habría que modificar y las carpetas bloqueadas por archivos se detectan antes del parche base.
+
+Al instalar voces, el aplicador mantiene `Settings.ini` abierto para lectura y usa un solo idioma durante toda la operación. Si el archivo supera 1 MiB, revisa la configuración antes de reintentar. La retirada de voces no necesita este archivo.
 
 - Si otro proceso bloquea un WAV, ciérralo y vuelve a aplicar. Desmarca la casilla si quieres retirar las voces confirmadas. Se conservan las instalaciones terminadas de la versión anterior y se admite la migración del prototipo reconocido.
 - Si queda un **registro pendiente v2**, el aplicador se detiene. Ese formato solo enumera idiomas y no permite identificar qué archivos llegó a escribir. Conserva el registro y haz una copia de los WAV antes de revisar su procedencia. No elimines toda la carpeta de voces.
