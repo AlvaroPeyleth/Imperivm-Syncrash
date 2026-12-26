@@ -50,7 +50,13 @@ La [prueba de duración del contexto](https://github.com/AlvaroPeyleth/Imperivm-
 
 Los dos perfiles usan `GDIEMULATEDC`. En DxWnd 2.06.15, la ruta de pantalla completa intentaba borrar el contexto de `BeginPaint` y terminaba la operación sin entregárselo a [EndPaint](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-endpaint). El [cambio de repintado](Runtime/dxwnd/syncrash_paint.h) conserva los datos originales de Windows en el hilo que los recibió. Devuelve cada contexto incluso si cambia el modo de pantalla o falla la presentación. Si no puede prestar una superficie, deja el contexto original al juego. La compilación comprueba el SHA256 de `user32.cpp` antes de adaptar sus llamadas en la carpeta temporal.
 
-La prueba envía mensajes `WM_PAINT` a la ventana oculta, incluidos repintados anidados, y comprueba la estructura completa entregada a Windows. No se modifican las bibliotecas de Windows.
+El [ensayo de repintado](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52003648687) completó 112 parejas de `BeginPaint` y `EndPaint` por perfil, con anidamiento de hasta diez niveles y un reinicio durante el dibujo. Comprobó la estructura completa entregada a Windows en cada llamada. No se modifican las bibliotecas de Windows.
+
+### Paquete de prueba x86
+
+La opción `-Package` crea `package` en la carpeta de salida. El [flujo de Windows](../../.github/workflows/ci.yml) prepara `Syncrash-pantalla-x86` en GitHub Actions. Incluye las dos DLL, el perfil con suavizado, las fuentes correspondientes con sus licencias, las pruebas y `SHA256SUMS.txt`. Una segunda máquina descarga el paquete, verifica el manifiesto y vuelve a compilar las DLL solo con sus fuentes para comparar los hashes.
+
+**Variante para una copia aislada de prueba de Steam sin mods.** No sobrescribir una instalación existente. El aplicador v1.0.10 solo acepta los hashes publicados de su versión y no gestiona estas bibliotecas experimentales. El paquete no contiene el juego, el aplicador, partidas ni registros.
 
 ## Base upstream
 

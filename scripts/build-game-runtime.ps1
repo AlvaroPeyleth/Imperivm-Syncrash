@@ -2,7 +2,8 @@
 [CmdletBinding()]
 param(
     [string]$OutputDirectory = (Join-Path ([IO.Path]::GetTempPath()) ('syncrash-graphics-' + [guid]::NewGuid().ToString('N'))),
-    [string]$UpstreamArchive
+    [string]$UpstreamArchive,
+    [switch]$Package
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'test-game-runtime.ps1') -OutputDirectory $OutputDirectory
@@ -124,3 +125,88 @@ $media = foreach ($line in (Get-Content -LiteralPath (Join-Path $src 'winmm.def'
 if ($media.Count -ne 180) { throw 'Revisar la lista de exportaciones multimedia.' }
 Confirm-Exports (Join-Path $bin 'winmm.dll') $media
 Confirm-Exports (Join-Path $bin 'dxwnd.dll') @('StartHook','SetTarget','HookInit','EndHook','GetHookInfo')
+
+if (-not $Package) { return }
+
+function Copy-ReviewedText([string]$Source, [string]$Target, [string]$Hash) {
+    # Git checkout may have changed LF to CRLF. Only emit the exact release bytes.
+    $value = [IO.File]::ReadAllText($Source).Replace("`r`n", "`n")
+    foreach ($candidate in @($value, $value.Replace("`n", "`r`n"))) {
+        $data = [Text.Encoding]::UTF8.GetBytes($candidate)
+        if ([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($data)) -eq $Hash) {
+            [IO.File]::WriteAllBytes($Target, $data)
+            return
+        }
+    }
+    throw "Contenido inesperado en $Source"
+}
+
+# Collect from an explicit list. Never publish the downloaded EXE, object files,
+# local profiles changed by tests, test logs or data from a game installation.
+$dist = (New-Item -ItemType Directory -Path (Join-Path $out 'package')).FullName
+$testBin = (New-Item -ItemType Directory -Path (Join-Path $dist 'bin')).FullName
+foreach ($file in 'winmm.dll','dxwnd.dll') {
+    Copy-Item -LiteralPath (Join-Path $bin $file) -Destination $testBin
+}
+Copy-ReviewedText (Join-Path $screen 'profiles/dxwnd-smooth.dxw') (Join-Path $testBin 'dxwnd.dxw') '17992547c419d5a92f6aa445eb06cdc0be5bbbdbf439132fc93c9859744bc92a'
+Copy-ReviewedText (Join-Path $screen 'LICENSE') (Join-Path $testBin 'Syncrash-screen-LICENSE.txt') '3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986'
+$sourceFiles = @(
+    'LICENSE','scripts/build-game-runtime.ps1','scripts/test-game-runtime.ps1',
+    'src/Screen/LICENSE','src/Screen/PROVENANCE.txt',
+    'src/Screen/profiles/dxwnd.dxw','src/Screen/profiles/dxwnd-smooth.dxw',
+    'src/Screen/Sources/proxy-source.zip','src/Screen/Sources/syncrash-dxwnd-changes.zip',
+    'src/Screen/Runtime/proxy/init.cpp','src/Screen/Runtime/proxy/adaptive_screen.cpp',
+    'src/Screen/Runtime/dxwnd/emulateddc.cpp','src/Screen/Runtime/dxwnd/syncrash_surface.h',
+    'src/Screen/Runtime/dxwnd/syncrash_presenter.h','src/Screen/Runtime/dxwnd/syncrash_paint.h',
+    'src/Screen/Runtime/tests/startup.cpp','src/Screen/Runtime/tests/frames.cpp','src/Screen/Runtime/tests/windows.cpp'
+)
+foreach ($file in $sourceFiles) {
+    $target = Join-Path $dist "fuentes/$file"
+    [IO.Directory]::CreateDirectory((Split-Path $target)) | Out-Null
+    Copy-Item -LiteralPath (Join-Path $root $file) -Destination $target
+}
+Copy-Item -LiteralPath $rar -Destination (Join-Path $dist 'fuentes/src/Screen/Sources')
+$guide = @'
+Syncrash · Pantalla x86 en evaluación · 26/12/2026
+
+Paquete independiente para probar la estabilidad gráfica de Imperivm RTC HD.
+Las bibliotecas cambian el arranque opcional, la gestión del dibujo y la
+recuperación del dispositivo. No incluyen el juego ni modifican sus archivos
+de partida. La ejecución en partida real sigue pendiente.
+
+Solo para una copia aislada de prueba de Steam sin mods, con el juego cerrado
+y sin otra capa de pantalla instalada. El directorio bin contiene los cuatro
+archivos que deben estar junto a gbr.exe en esa copia. Si ya existe cualquiera
+de esos nombres, no lo sustituyas. No copies DLL a carpetas de Windows.
+Para terminar la prueba, cierra el juego y retira la copia de prueba.
+
+La versión pública v1.0.10 usa otros hashes y no administra estas DLL.
+No mezcles este paquete con una instalación gestionada por Syncrash.
+Las seis protecciones del motor y los menús son independientes de esta prueba.
+Esta variante no aporta cambios de lógica de partida ni de red.
+
+Las bibliotecas nativas se distribuyen con la licencia GPL-3.0 de DxWnd.
+Los archivos de procedencia describen la base histórica. Los cambios del
+26/12 están en fuentes/src/Screen/Runtime y en los scripts de compilación.
+La licencia MIT del repositorio se aplica al código propio independiente.
+SHA256SUMS.txt enumera el contenido, excepto el propio manifiesto.
+
+Para reproducir el paquete sin descargar fuentes, usa PowerShell 7 en Windows,
+Visual Studio 2022 con C++ x86, Windows SDK y 7-Zip en PATH. Desde fuentes
+ejecuta esta orden con una carpeta de salida nueva.
+
+./scripts/build-game-runtime.ps1 -OutputDirectory ./salida -UpstreamArchive ./src/Screen/Sources/dxwnd-2.06.15-source.rar
+
+El script compila y ejecuta ensayos aislados sin iniciar el juego.
+'@
+if ($env:GITHUB_SHA -match '^[0-9a-f]{40}$') {
+    $guide += "`n`nhttps://github.com/AlvaroPeyleth/Imperivm-Syncrash/tree/$env:GITHUB_SHA/src/Screen"
+}
+Set-Content -LiteralPath (Join-Path $dist 'LEEME.txt') -Value $guide -Encoding utf8NoBOM
+$checksums = foreach ($item in (Get-ChildItem -LiteralPath $dist -File -Recurse | Sort-Object FullName)) {
+    $relative = [IO.Path]::GetRelativePath($dist, $item.FullName).Replace('\','/')
+    $digest = (Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+    "$digest  $relative"
+}
+Set-Content -LiteralPath (Join-Path $dist 'SHA256SUMS.txt') -Value $checksums -Encoding ascii
+Write-Host "PASS packaged $($checksums.Count) files plus manifest"
