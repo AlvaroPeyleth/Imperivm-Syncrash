@@ -1,10 +1,10 @@
-# Qué hace Syncrash Steam v1.0.10
+# Qué hace Syncrash Steam v1.0.11
 
 Syncrash aplica la protección de cierres y LAA al ejecutable de Imperivm Steam vanilla. Opcionalmente añade pantalla adaptable con suavizado GPU, manteniendo la resolución del escritorio. Puedes revisar el [código y las fuentes](SEGURIDAD.md).
 
 **Esta versión es experimental.** La reparación opcional de voces añade WAV sueltos extraídos de los PAK locales y un registro para cambiar de idioma al reaplicar o retirarlos. La [ficha de la versión actual](ENTREGA_ACTUAL.md) detalla archivos, retirada, pruebas y límites.
 
-Las instrucciones de aplicación y retirada de esta página corresponden a v1.0.10. La [prueba gráfica x86](../src/Screen/README.md#paquete-de-prueba-x86) se usa por separado en una copia aislada y tiene su propio procedimiento de retirada.
+La [pantalla x86](../src/Screen/README.md#estabilidad-durante-el-juego) se incluye en el EXE. Al aplicar con la casilla marcada, v1.0.11 reconoce y actualiza las bibliotecas anteriores registradas. El ZIP de prueba manual se mantiene como histórico. No se adoptan archivos de una copia sin registro.
 
 ## Acceso a archivos
 
@@ -27,7 +27,7 @@ Los archivos de juego admitidos son los mismos que en v1.0.9. La [protección de
 | Resultado con seis protecciones y LAA | `f34b4684bf65eab26fa7e6f65ec5ffd196846d7fb4f0c0501a620cf9f280db04` |
 | `Packs/data.pak` vanilla | `6926c286b8e44dba9244723fbcd153a3ee8fc28633e3c22cc49c27d206c96d50` |
 
-Los estados de RC1 y las retiradas individuales admitidas se detallan en la [ficha de protecciones online](SALIDA_SALA_EXPERIMENTAL.md). El original ocupa 4.456.448 bytes y el resultado 4.460.544. La [ficha técnica](CANDIDATO_1.0.4.md) identifica también cada componente de pantalla. Solo se distribuyen el aplicador, las diferencias y componentes propios/de terceros; necesitas tu instalación del juego.
+Los estados de RC1 y las retiradas individuales admitidas se detallan en la [ficha de protecciones online](SALIDA_SALA_EXPERIMENTAL.md). El original ocupa 4.456.448 bytes y el resultado 4.460.544. La [ficha de pantalla](../src/Screen/README.md#paquete-de-prueba-x86) identifica las DLL de v1.0.11. Solo se distribuyen el aplicador, las diferencias y componentes propios/de terceros; necesitas tu instalación del juego.
 
 ## Retirada y límites
 

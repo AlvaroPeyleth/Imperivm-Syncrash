@@ -5,6 +5,12 @@ src/Syncrash/curse-guard.json -text
 src/Syncrash/curse-guard-remove.json -text
 src/Syncrash/voice-map.json -text
 src/Syncrash/app.manifest text eol=lf
+# The source archive inside Syncrash.exe must be identical across checkouts.
+scripts/build-game-runtime.ps1 text eol=lf
+scripts/test-game-runtime.ps1 text eol=lf
+scripts/screen-source-list.ps1 text eol=lf
+src/Screen/Runtime/** text eol=lf
+src/Screen/PROVENANCE.txt text eol=lf
 LICENSE text eol=lf
 src/Syncrash/assets/*.png binary
 src/Syncrash/assets/*.ico binary

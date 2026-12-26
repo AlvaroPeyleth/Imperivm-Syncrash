@@ -29,15 +29,21 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.400
       - name: Windows x86 game runtime
         shell: pwsh
         run: ./scripts/build-game-runtime.ps1 -OutputDirectory (Join-Path $env:RUNNER_TEMP 'syncrash-game') -Package
-      - name: Publish isolated game graphics test kit
+      - name: Test upgrades and package the unified executable
+        shell: pwsh
+        run: ./scripts/test-unified-release.ps1 -NativeDirectory (Join-Path $env:RUNNER_TEMP 'syncrash-game') -OutputDirectory (Join-Path $env:RUNNER_TEMP 'syncrash-unified')
+      - name: Upload the checked EXE, license and checksum
         if: github.event_name == 'push'
         uses: actions/upload-artifact@v7
         with:
-          name: Syncrash-pantalla-x86
-          path: ${{ runner.temp }}/syncrash-game/package
+          name: Syncrash-Windows
+          path: ${{ runner.temp }}/syncrash-unified/public
           if-no-files-found: error
           retention-days: 90
 
@@ -46,35 +52,109 @@ jobs:
     needs: game-runtime
     runs-on: windows-2022
     timeout-minutes: 15
-    permissions: {}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.400
       - uses: actions/download-artifact@v8
         with:
-          name: Syncrash-pantalla-x86
+          name: Syncrash-Windows
           path: ${{ runner.temp }}/delivered
-      - name: Verify the archive and rebuild only from its sources
+      - name: Rebuild the EXE using the screen sources exported by the downloaded EXE
         shell: pwsh
+        run: ./scripts/test-unified-release.ps1 -DownloadDirectory (Join-Path $env:RUNNER_TEMP 'delivered') -OutputDirectory (Join-Path $env:RUNNER_TEMP 'verification')
+
+  publish-unified-once:
+    if: github.event_name == 'push' && github.repository == 'AlvaroPeyleth/Imperivm-Syncrash' && github.ref == 'refs/heads/codex/estabilidad-partida' && github.event.before == '6eab87043793341e7dc0b62678a18e3e5fa21f3f'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Publish the exact Windows artifact verified on main
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          $kit = Join-Path $env:RUNNER_TEMP 'delivered'
-          $manifest = Get-Content -LiteralPath (Join-Path $kit 'SHA256SUMS.txt')
-          $actual = @(Get-ChildItem -LiteralPath $kit -File -Recurse)
-          if ($actual.Count -ne $manifest.Count + 1) { throw 'Unexpected file count' }
-          $seen = @{}
-          foreach ($row in $manifest) {
-            if ($row -cnotmatch '^([0-9a-f]{64})  ([a-zA-Z0-9_./-]+)$') { throw 'Invalid checksum' }
-            $name = $Matches[2]
-            $sum = $Matches[1]
-            if ($name.StartsWith('/') -or $name.Contains('..') -or $seen.ContainsKey($name)) { throw 'Invalid entry' }
-            $seen[$name] = $true
-            if ((Get-FileHash -LiteralPath (Join-Path $kit $name)).Hash -ne $sum) { throw "File mismatch $name" }
-          }
-          Write-Host "PASS validated $($manifest.Count) downloaded files"
-          $src = Join-Path $kit 'fuentes'
-          $out = Join-Path $env:RUNNER_TEMP 'rebuilt'
-          & (Join-Path $src 'scripts/build-game-runtime.ps1') -OutputDirectory $out -UpstreamArchive (Join-Path $src 'src/Screen/Sources/dxwnd-2.06.15-source.rar')
-          foreach ($file in 'winmm.dll','dxwnd.dll') {
-            $shipped = (Get-FileHash -LiteralPath (Join-Path $kit "bin/$file")).Hash
-            $rebuilt = (Get-FileHash -LiteralPath (Join-Path $out "bin/$file")).Hash
-            if ($shipped -ne $rebuilt) { throw "Rebuild mismatch for $file" }
-            Write-Host "PASS identical $file $rebuilt"
-          }
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          tag='v1.0.11'
+          target='d89c36b8356d4bcbbd61043fed8eed3d807abcb7'
+          built='16216404bf07d9a8e07d91a7f7fb817fb0887ffe'
+          repo="repos/$GITHUB_REPOSITORY"
+          test "$(gh api "$repo/git/ref/heads/main" --jq .object.sha)" = "$target"
+          test "$(gh api "$repo/commits/$target" --jq '.parents | map(.sha) | join(",")')" = "$built"
+          test "$(gh api "$repo/commits/$target" --jq '.files | map(.filename) | sort | join(",")')" = 'CHANGELOG.md,README.md,docs/ENTREGA_ACTUAL.md'
+          test "$(gh api "$repo/releases/latest" --jq .tag_name)" = 'v1.0.10'
+          test "$(gh api "$repo/git/matching-refs/tags/$tag" --jq length)" = 0
+          test "$(gh api "$repo/actions/runs/52027431818" --jq .conclusion)" = success
+          test "$(gh api "$repo/actions/artifacts/17942523427" --jq .workflow_run.head_sha)" = "$built"
+          gh api "$repo/actions/artifacts/17942523427/zip" > verified.zip
+          printf '%s  verified.zip\n' '93bac84aece9bc26d9f0423fe44677608a7f16ba252501ef5266efa49383e5c4' | sha256sum --check
+          test "$(stat -c '%s' verified.zip)" = '17210298'
+          unzip -tq verified.zip
+          test "$(unzip -Z1 verified.zip | LC_ALL=C sort)" = "$(printf '%s\n' LICENSE SHA256SUMS.txt Syncrash.exe)"
+          for file in LICENSE SHA256SUMS.txt Syncrash.exe; do
+            unzip -p verified.zip "$file" > "$file"
+          done
+          test "$(stat -c '%s' Syncrash.exe)" = '18758656'
+          printf '%s  Syncrash.exe\n' 'cb855f773d829bb752bb51e05c2a3045436a96e78522789c3f0e3e7d16d42e5a' | sha256sum --check
+          printf '%s  LICENSE\n' '4df3457ee864d4766ec5f42e80fa9231580a9e8e347a6320fddeb68065685028' | sha256sum --check
+          test "$(tr -d '\r\n' < SHA256SUMS.txt)" = 'cb855f773d829bb752bb51e05c2a3045436a96e78522789c3f0e3e7d16d42e5a  Syncrash.exe'
+          sha256sum --check SHA256SUMS.txt
+          cat > notes.md <<'END_OF_NOTES'
+          **[Descargar Syncrash.exe](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/download/v1.0.11/Syncrash.exe)** · Steam sin mods · Windows
+
+          Las mejoras de estabilidad gráfica están integradas en el mismo EXE que las seis protecciones, la ampliación de memoria y la reparación de voces. Basta con descargar `Syncrash.exe`. No necesitas instalar ninguna versión anterior.
+
+          ## Cómo actualizar
+
+          1. Cierra Imperivm y abre el nuevo `Syncrash.exe`.
+          2. Deja marcada **Añadir pantalla adaptable** y elige si quieres conservar la reparación de voces.
+          3. Pulsa **Aplicar parche**. Si ya tenías v1.0.10 con pantalla registrada, el aplicador actualiza sus componentes directamente.
+
+          Los archivos copiados a mano desde la prueba x86 no tienen registro. Mantén esa copia aparte y utiliza tu instalación de Steam sin mods. [Actualización y recuperación](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/blob/v1.0.11/docs/FUNCIONAMIENTO.md#recuperación-de-pantalla).
+
+          ## Cambios
+
+          - Si falla la detección del monitor principal, se deja que el juego use su pantalla original.
+          - Si Direct3D falla, la pantalla intenta continuar dibujando con GDI y recuperar después la aceleración gráfica.
+          - Se evita liberar dos veces recursos gráficos y se preserva el dibujo en curso durante cambios de ventana o reinicios de pantalla.
+          - Los márgenes negros se ocultan al minimizar, perder el foco o cerrar la ventana.
+
+          ## Comprobaciones
+
+          La [compilación completa](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52027431818/job/160865589593) superó 88 pruebas automáticas del aplicador. Las pruebas gráficas incluyen 230 repintados de ventanas, 16 fallos simulados de Direct3D y 1.000 alternancias de foco simuladas. Otra [máquina Windows](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52027431818/job/160866459456) reprodujo el EXE byte por byte usando el código publicado y las fuentes de pantalla exportadas.
+
+          La versión es experimental. Falta medir su efecto en partidas reales. Se conservan las recetas de `gbr.exe` y queda pendiente la corrección de desincronizaciones.
+
+          La [licencia del aplicador](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/blob/v1.0.11/LICENSE) está incluida en el EXE. Las fuentes y la licencia GPL-3.0 de los componentes gráficos se exportan desde **Licencias y fuentes de pantalla**.
+
+          Syncrash.exe · 18.758.656 bytes · SHA256 `cb855f773d829bb752bb51e05c2a3045436a96e78522789c3f0e3e7d16d42e5a`
+          END_OF_NOTES
+          gh release create "$tag" Syncrash.exe \
+            --repo "$GITHUB_REPOSITORY" --target "$target" --latest \
+            --title 'Syncrash v1.0.11 · Estabilidad gráfica durante la partida' --notes-file notes.md
+          test "$(gh api "$repo/git/ref/tags/$tag" --jq .object.sha)" = "$target"
+          test "$(gh api "$repo/releases/latest" --jq .tag_name)" = "$tag"
+          test "$(gh api "$repo/releases/latest" --jq '.assets | map(.name) | join(",")')" = 'Syncrash.exe'
+      - name: Verify the public EXE and the one-click download without authentication
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          mkdir public-check
+          cd public-check
+          curl --fail --silent --show-error --location --retry 4 --retry-all-errors --max-time 60 \
+            --proto '=https' --proto-redir '=https' -o Syncrash.exe "https://github.com/$GITHUB_REPOSITORY/releases/download/v1.0.11/Syncrash.exe"
+          cmp Syncrash.exe ../Syncrash.exe
+          sha256sum --check ../SHA256SUMS.txt
+          echo "PASS anonymous EXE matches the validated build byte for byte"
+          curl --fail --silent --show-error --location --retry 4 --retry-all-errors --max-time 60 \
+            --proto '=https' --proto-redir '=https' -o latest.exe "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/Syncrash.exe"
+          cmp latest.exe Syncrash.exe
+          echo "PASS latest download matches the unified build"

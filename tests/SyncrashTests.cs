@@ -15,7 +15,7 @@ internal static partial class SyncrashTests
 
     private static int Main(string[] args)
     {
-        if (args.Length != 1 || !File.Exists(args[0])) throw new ArgumentException("Provide the built Syncrash.exe path.");
+        if (args.Length < 1 || args.Length > 2 || !File.Exists(args[0])) throw new ArgumentException("Provide the built Syncrash.exe path and optional previous DLL directory.");
         appPath = args[0];
         appAssembly = System.Reflection.Assembly.ReflectionOnlyLoad(File.ReadAllBytes(appPath));
         Run("Steam skips bad library entries and deduplicates games", SteamLibraries);
@@ -58,6 +58,12 @@ internal static partial class SyncrashTests
         Run("CLI redirected streams without console", CliRedirected);
         Run("embedded MIT license preserves the text and release line endings", EmbeddedLicense);
         Run("screen install, idempotence and removal preserve game files", ScreenLifecycle);
+        Run("screen recognizes 80 current and historic journal states", ScreenGenerations);
+        Run("screen migration recovers on either side of the journal switch", ScreenUpgradeRecovery);
+        Run("screen migration protects modified, locked and unclaimed files", ScreenUpgradeConflicts);
+        Run("screen retries interrupted file moves and deletions", ScreenPendingOperations);
+        Run("screen rejects an identical replacement during a pending operation", ScreenPendingReplacement);
+        if (args.Length == 2) Run("both v1.0.10 screen profiles upgrade to the embedded release and uninstall", () => ScreenReleaseUpgrade(args[1]));
         Run("screen deselection applies base, removes owned files and is idempotent", ScreenDeselection);
         Run("screen deselection validates before patch and preserves files on base failure", ScreenDeselectionFailure);
         Run("screen rejects foreign files and changed ownership before patching", ScreenForeignFiles);

@@ -1,6 +1,6 @@
 # Cómo funciona el parche
 
-**v1.0.10 · 26/12/2026.** El aplicador mejora la recuperación tras interrupciones y conserva los seis puntos protegidos del juego. [Estado, hashes y comprobaciones](ENTREGA_ACTUAL.md).
+**v1.0.11 · 27/12/2026.** La pantalla adaptable se actualiza al aplicar con su casilla marcada. Se conservan las seis protecciones del juego. [Estado, hashes y comprobaciones](ENTREGA_ACTUAL.md).
 
 ## La protección de cierres
 
@@ -81,11 +81,17 @@ Se da prioridad a la carpeta del manifiesto de Imperivm. Si indica otro juego, f
 
 ### Recuperación de pantalla
 
+**Desde v1.0.10 o una pantalla anterior reconocida**, cierra Imperivm, deja marcada **Añadir pantalla adaptable** y pulsa **Aplicar parche**. Se validan los archivos registrados, se conservan los idénticos y se cambia el registro tras retirar los componentes antiguos que necesitan sustitución. Si la actualización se interrumpe, vuelve a aplicar. Para retirarla, desmarca la casilla y aplica.
+
+`--check-screen` distingue la pantalla anterior actualizable de la actual completa. Devuelve 3 solo si la pantalla actual y el parche del juego están completos. Los archivos copiados manualmente desde la prueba x86 carecen de registro y se conservan. Usa tu instalación de Steam sin mods, separada de esa copia de prueba. [Detalles de la capa gráfica](../src/Screen/README.md#estabilidad-durante-el-juego).
+
 Syncrash activa `winmm.dll` al final y la retira primero. Si está registrada y falta `dxwnd.dll` o su perfil, `--check-screen` avisa. Mantén cerrado el juego. Al reparar, Syncrash desactiva el cargador mientras repone sus dependencias. También puedes desmarcar la pantalla y aplicar para retirarla.
 
 El registro `syncrash-screen-installation.txt` identifica los componentes confirmados. Durante una operación, los estados `p0` a `pE` representan el subconjunto confirmado de licencia, perfil, DLL y cargador. Una instalación completa conserva el formato `v1`. No edites ese registro. Si está bloqueado o es de solo lectura, libera el bloqueo antes de reintentar.
 
-Si reaparece un archivo retirado o queda uno escrito sin confirmar, Syncrash se detiene y conserva el archivo. Comprueba su procedencia y guárdalo aparte antes de reintentar. En un registro antiguo `v1` incompleto no se puede distinguir un archivo ajeno idéntico de uno ya instalado.
+Antes de añadir o retirar cada archivo, Syncrash guarda en el registro una línea temporal `pending` con una huella del identificador del archivo en ese volumen, si Windows lo facilita. Al terminar la operación se elimina esa línea. Si el proceso se interrumpe, al volver a aplicar o retirar se comprueban tanto la huella como el contenido antes de reconocer el archivo pendiente. Consultar el estado no cambia el registro.
+
+Si el archivo ha cambiado, si reaparece sin una operación registrada o si falta el identificador que permitiría reconocerlo, Syncrash se detiene y lo conserva. Comprueba su procedencia y guárdalo aparte antes de reintentar. En un registro antiguo `v1` incompleto no se puede distinguir un archivo ajeno idéntico de uno ya instalado.
 
 ### Recuperación de voces
 

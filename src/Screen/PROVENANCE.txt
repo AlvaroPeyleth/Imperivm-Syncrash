@@ -1,4 +1,26 @@
-Syncrash screen compatibility LOCAL TEST, 2026-09-26. Not a public release.
+Syncrash 1.0.11 screen components, 2026-12-27
+
+The Windows x86 graphics components include the changes in src/Screen/Runtime.
+The 2026-12-26 and 2026-12-27 changes cover display detection, loss of the
+Direct3D 9 device, nested drawing, screen resets, focus and window teardown.
+The native changes use the DxWnd GPL-3.0 license in src/Screen/LICENSE.
+The independent application code uses the MIT license at the archive root.
+
+To rebuild from this extracted archive without network access, use Windows,
+PowerShell 7, Visual Studio 2022 x86 C++ tools, Windows SDK and 7-Zip.
+From the root of the extracted sources, choose a new output directory.
+
+./scripts/build-game-runtime.ps1 -OutputDirectory ./out -UpstreamArchive ./src/Screen/Sources/dxwnd-2.06.15-source.rar -Package
+
+The tests run without the game. The two DLLs are produced under out/bin.
+The script verifies the historical archives and applies the current source
+files in a fresh directory. It does not change Windows or any game files.
+See https://github.com/AlvaroPeyleth/Imperivm-Syncrash/tree/v1.0.11/src/Screen
+for build details, hashes and scope. No game files or player logs are included.
+
+Historical notes from the original screen trial, 2026-09-26
+Paths below are relative to src/Screen. They describe the original sources.
+The current overlays and instructions above supersede the trial build steps.
 DxWnd 2.06.15 (gHO / DxWnd contributors), official build and corresponding source:
 https://sourceforge.net/projects/dxwnd/files/Latest%20build/v2_06_15_build.rar/
 https://sourceforge.net/projects/dxwnd/files/Sources/v2_06_15_src.rar/
