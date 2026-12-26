@@ -15,6 +15,12 @@ Añade dos protecciones online: salida de sala y detención de emparejamiento, c
 
 **Publicada como v1 experimental y entrega más reciente.** [Descargar Syncrash v1.0.9](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/tag/v1.0.9). El preparador reprodujo el EXE desde el commit limpio `2937efc4935bde4283340e695c4bc1bdc990c722`, fuente del tag `v1.0.9`. [CI correcto](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/38412687986). EXE, sumas y licencia descargados de GitHub y cotejados por hash con el paquete preparado. La entrega no incluye el gestor de mods experimental privado.
 
+### Reproducir la v1.0.9 desde Git
+
+El 26/12/2026 se volvió a compilar el código del aplicador con los nueve recursos de pantalla verificados y el SDK 8.0.400. En el tag original, Git entrega `LICENSE` con finales de línea LF. El recurso `Syncrash.License` de la descarga usa CRLF. Con LF, tanto PowerShell 7.6.5 como 7.7.1 dieron el SHA256 `a5ed13a5f972263f32f819db34fe4aff1997d36711e6560a305149743158988c`.
+
+Para reproducir el EXE histórico con el script de ese tag, usa una copia de trabajo aislada y prepara únicamente la licencia MIT de la raíz en UTF-8 sin BOM con finales CRLF. Al hacerlo se obtuvo el SHA256 publicado de la tabla. El script en desarrollo normaliza la copia temporal que incrusta, sin editar la licencia del repositorio. Los cambios posteriores del aplicador tienen sus propios hashes.
+
 ## Histórico: v1.0.8 · 09/10/2026
 
 **Publicada como v1 experimental.** [Descargar Syncrash v1.0.8](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/tag/v1.0.8). Añade por defecto la protección frente al puntero nulo al retirar maldición/bendición. Conserva LAA, pantalla adaptable y voces. [Funcionamiento, compatibilidad y retirada individual](MALDICION_EXPERIMENTAL.md).

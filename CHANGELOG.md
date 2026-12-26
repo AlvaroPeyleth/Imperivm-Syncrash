@@ -3,7 +3,8 @@
 ## En desarrollo · 26 de diciembre de 2026
 
 - [Pantalla adaptable](docs/FUNCIONAMIENTO.md#cambios-en-desarrollo-desde-v109). Se detectan conflictos al terminar el parche base y archivos de solo lectura antes de retirar la pantalla. Si reaparece un componente durante la retirada, se conserva el registro para reintentar.
-- En Windows pasaron las 43 pruebas con y sin los componentes gráficos incrustados, incluidas tres regresiones de pantalla que fallaban con el código anterior. Dos compilaciones sin pantalla dieron el mismo resultado byte a byte. Falta probar en partida. La descarga v1.0.9 sigue sin cambios.
+- [Compilación reproducible](docs/ENTREGA_ACTUAL.md#reproducir-la-v109-desde-git). El recurso de licencia mantiene el formato de la entrega al compilar desde una copia con LF o CRLF. Una prueba verifica el texto y sus finales de línea.
+- En Windows pasaron las 44 pruebas con y sin los componentes gráficos incrustados. Las tres regresiones de pantalla y la de la licencia fallaban antes de sus correcciones. Falta probar en partida. La descarga v1.0.9 sigue sin cambios.
 
 ## v1.0.9 · Aplicador 1.0.9.0 · 13 de octubre de 2026
 

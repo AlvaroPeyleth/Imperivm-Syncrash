@@ -33,6 +33,7 @@ $guardResources = @(
     "/resource:$(Join-Path $source 'curse-guard.json'),Syncrash.CurseGuard",
     "/resource:$(Join-Path $source 'curse-guard-remove.json'),Syncrash.CurseGuardRemove")
 & $compiler /nologo /target:exe /platform:anycpu /optimize+ /main:SyncrashTests ("/out:$tests") `
+    ("/resource:$(Join-Path $root 'LICENSE'),Syncrash.TestLicense") `
     ("/resource:$(Join-Path $source 'recipe.json'),Syncrash.Recipe") `
     ("/resource:$(Join-Path $source 'upgrade-v2.json'),Syncrash.UpgradeV2") `
     ("/resource:$(Join-Path $source 'voice-map.json'),Syncrash.Voices") `

@@ -22,7 +22,7 @@ $voicePin = [regex]::Match([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Voic
 if (-not $voicePin.Success -or (Get-FileHash -LiteralPath $voiceMap -Algorithm SHA256).Hash.ToLowerInvariant() -ne $voicePin.Groups[1].Value) {
     throw 'El mapa de voces no coincide con el revisado.'
 }
-$license = Join-Path $PSScriptRoot '../../LICENSE'
+$licenseSource = Join-Path $PSScriptRoot '../../LICENSE'
 $sources = @('Program.cs', 'PatchEngine.cs', 'Window.cs', 'ScreenCompatibility.cs', 'VoiceCompatibility.cs', 'AssemblyInfo.cs', 'CurseGuard.cs', 'MenuGuard.cs') | ForEach-Object { Join-Path $PSScriptRoot $_ }
 $references = @('mscorlib', 'System', 'System.Core', 'System.Windows.Forms', 'System.Drawing', 'System.Runtime.Serialization', 'System.Xml') |
     ForEach-Object { '/r:' + (Join-Path $referenceRoot ($_.ToString() + '.dll')) }
@@ -31,7 +31,14 @@ $resourceDirectory = Join-Path ([IO.Path]::GetTempPath()) ('syncrash-resources-'
 try {
 if ($ScreenBundleDirectory) {
     $screenResources = @(& (Join-Path $PSScriptRoot 'screen-resources.ps1') -BundleDirectory $ScreenBundleDirectory -OutputDirectory $resourceDirectory)
+} else {
+    New-Item -ItemType Directory -Path $resourceDirectory | Out-Null
 }
+# The published v1.0.9 resource uses CRLF even when Git checks out LICENSE with LF.
+$license = Join-Path $resourceDirectory 'LICENSE'
+$utf8 = [Text.UTF8Encoding]::new($false, $true)
+$licenseText = [IO.File]::ReadAllText($licenseSource, $utf8)
+[IO.File]::WriteAllText($license, ($licenseText -replace '\r?\n', "`r`n"), $utf8)
 $guardResources = @(
     "/resource:$(Join-Path $PSScriptRoot 'curse-rc1.json'),Syncrash.curse-rc1",
     "/resource:$(Join-Path $PSScriptRoot 'curse-rc1-remove.json'),Syncrash.curse-rc1-remove",

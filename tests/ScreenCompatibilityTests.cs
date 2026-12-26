@@ -10,13 +10,12 @@ internal static partial class SyncrashTests
         {
             Throws<ArgumentException>(() => Syncrash.PatchGame(f.Target, false, true));
             string target = Path.Combine(f.Root, "sources.zip");
-            var assembly = System.Reflection.Assembly.ReflectionOnlyLoad(File.ReadAllBytes(appPath));
-            bool embedded = Array.IndexOf(assembly.GetManifestResourceNames(), "Syncrash.ScreenSources") >= 0;
+            bool embedded = Array.IndexOf(appAssembly.GetManifestResourceNames(), "Syncrash.ScreenSources") >= 0;
             Assert(Cli("--export-screen-sources \"" + target + "\"") == (embedded ? 0 : 1), "export exit code");
             if (embedded)
             {
                 byte[] data = File.ReadAllBytes(target);
-                using (Stream stream = assembly.GetManifestResourceStream("Syncrash.ScreenSourcesHash"))
+                using (Stream stream = appAssembly.GetManifestResourceStream("Syncrash.ScreenSourcesHash"))
                 using (var reader = new StreamReader(stream))
                     Assert(PatchEngine.HashBytes(data) == reader.ReadToEnd().Trim(), "source archive hash mismatch");
                 Assert(data.Length > 4 && data[0] == 'P' && data[1] == 'K', "not a source ZIP");

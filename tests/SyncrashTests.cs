@@ -11,11 +11,13 @@ internal static partial class SyncrashTests
 {
     private static int passed;
     private static string appPath;
+    private static System.Reflection.Assembly appAssembly;
 
     private static int Main(string[] args)
     {
         if (args.Length != 1 || !File.Exists(args[0])) throw new ArgumentException("Provide the built Syncrash.exe path.");
         appPath = args[0];
+        appAssembly = System.Reflection.Assembly.ReflectionOnlyLoad(File.ReadAllBytes(appPath));
         Run("synthetic reconstruction and exact output", Reconstruction);
         Run("read-only check and installed check", ReadOnlyCheck);
         Run("apply and idempotence without writes", ApplyAndIdempotence);
@@ -34,6 +36,7 @@ internal static partial class SyncrashTests
         Run("menu and curse recipe graph pins and inverse deltas", MenuRecipeGraph);
         Run("curse guard commands reject unknown inputs without writes", CurseGuardRejection);
         Run("CLI redirected streams without console", CliRedirected);
+        Run("embedded MIT license preserves the text and release line endings", EmbeddedLicense);
         Run("screen install, idempotence and removal preserve game files", ScreenLifecycle);
         Run("screen deselection applies base, removes owned files and is idempotent", ScreenDeselection);
         Run("screen deselection validates before patch and preserves files on base failure", ScreenDeselectionFailure);
@@ -61,6 +64,20 @@ internal static partial class SyncrashTests
         Run("voice base failure occurs before audio writes", VoiceBaseFailure);
         Console.WriteLine("PASS: " + passed + " synthetic/Windows tests");
         return 0;
+    }
+
+    private static void EmbeddedLicense()
+    {
+        var utf8 = new UTF8Encoding(false, true);
+        using (var source = typeof(SyncrashTests).Assembly.GetManifestResourceStream("Syncrash.TestLicense"))
+        using (var reader = new StreamReader(source, utf8))
+        using (var embedded = appAssembly.GetManifestResourceStream("Syncrash.License"))
+        using (var bytes = new MemoryStream())
+        {
+            string expected = reader.ReadToEnd().Replace("\r\n", "\n").Replace("\n", "\r\n");
+            embedded.CopyTo(bytes);
+            Assert(utf8.GetString(bytes.ToArray()) == expected, "embedded license differs from the release format");
+        }
     }
 
     private static void MenuRecipeGraph()
