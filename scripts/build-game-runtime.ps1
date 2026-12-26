@@ -40,6 +40,32 @@ function Export-DxWndSource([string]$Destination) {
     } finally { $inputFile.Dispose() }
 }
 
+function Set-EmulatedPaint([string]$Source) {
+    # The upstream translation unit contains non-UTF-8 comments. Map bytes
+    # one-to-one and insert only ASCII, preserving all other bytes and EOLs.
+    Confirm-SourceHash $Source 'ac1509f2dd1b8dd3ce17f33a76bdadd8f93389ac6f802a63afe7f92d5df1262f'
+    $raw = [Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes($Source))
+    $lines = [regex]::Split($raw, '(?<=\n)')
+    $eol = if ($raw.Contains("`r`n")) { "`r`n" } else { "`n" }
+    # All numbers below refer to the unchanged, hash-checked 2.06.15 source.
+    # A ReleaseDC for a different handle must not end the game's live draw.
+    $lines[4843-1] = '            res = dxw.IsVirtual(hDC) ? dxw.ReleaseEmulatedDC(hwnd) : (*pGDIReleaseDC)(hwnd, hDC);' + $eol
+    $lines[4858-1] = '#include "syncrash_paint.h"' + $eol + $lines[4858-1]
+    # FULLPAINTRECT uses a separate PAINTSTRUCT for the OS call.
+    $lines[4873-1] += '        if (hdc && lpPaint && dxw.GDIEmulationMode == GDIMODE_EMULATED) *lpPaint = Paint;' + $eol
+    # Replace the DeleteObject and unconditional substitution in extBeginPaint.
+    $lines[4889-1] = '            hdc = SyncrashBorrowPaint(hwnd, lpPaint, hdc);' + $eol
+    foreach ($number in 4890..4898) { $lines[$number-1] = '' }
+    # Complete a saved pair before looking at the current display mode.
+    $lines[4926-1] += '    if (SyncrashFinishPaint(hwnd, lpPaint, ret)) return ret;' + $eol
+    $lines[4945-1] = '            ret = (*pEndPaint)(hwnd, lpPaint);' + $eol
+    $modified = $lines -join ''
+    if ($modified.Contains('DeleteObject(lpPaint->hdc)') -or -not $modified.Contains('SyncrashFinishPaint(hwnd')) {
+        throw 'No se pudo adaptar el ciclo de dibujo de DxWnd.'
+    }
+    [IO.File]::WriteAllBytes($Source, [Text.Encoding]::Latin1.GetBytes($modified))
+}
+
 function Confirm-Exports([string]$Path, [string[]]$Required) {
     $headers = Invoke-NativeStep dumpbin.exe @('/nologo','/headers',$Path)
     if (-not ($headers -match '14C machine \(x86\)')) { throw "Arquitectura incorrecta en $Path" }
@@ -73,12 +99,7 @@ Rename-Item -LiteralPath (Join-Path $include 'apiset.h') -NewName 'apiset.upstre
 Get-ChildItem -LiteralPath $dll -File | Copy-Item -Destination $native -Force
 Push-Location -LiteralPath $native
 try {
-    # Review the exact version and paint entry points in this source release.
-    Get-FileHash -LiteralPath 'user32.cpp' -Algorithm SHA256 | Format-List
-    Select-String -LiteralPath 'user32.cpp' -Pattern 'WINAPI ext(Begin|End)Paint\(HWND' -Context 0,24 |
-        ForEach-Object { Write-Host $_.ToString($native) }
-    Select-String -LiteralPath 'user32.cpp' -Pattern '^\s*ret=dxw.ReleaseEmulatedDC\(hwnd\)' -Context 0,32 |
-        ForEach-Object { Write-Host $_.ToString($native) }
+    Set-EmulatedPaint (Join-Path $native 'user32.cpp')
     New-Item -ItemType Directory -Path 'syncrash-build' | Out-Null
     $sdk = Join-Path $env:WindowsSdkDir ('Include\' + $env:WindowsSDKVersion)
     Invoke-NativeStep cl.exe @('/nologo','/c','/MP4','/MT','/O2','/W0','/EHa','/Zc:strictStrings-',

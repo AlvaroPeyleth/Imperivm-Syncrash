@@ -22,6 +22,11 @@ struct dxwCore {
     RECT VirtualPicRect;
     DWORD dwFlags15;
     int GDIEmulationMode;
+    bool fullscreen;
+    bool IsRealDesktop(HWND hwnd) { return !hwnd; }
+    HWND GethWnd() { return NULL; }
+    bool IsFullScreen() { return fullscreen; }
+    void HandleFPS() {}
     int GetScreenWidth() { return 64; }
     int GetScreenHeight() { return 48; }
     void UnmapClient(RECT *) {}
@@ -44,7 +49,67 @@ static BOOL pGDIStretchBlt(HDC target,int x,int y,int width,int height,
 }
 #include "emulateddc.cpp"
 
+// Compare every original PAINTSTRUCT, including its Windows-owned fields.
+// The window procedure only receives private, synchronous test messages.
+static unsigned paintDepth, targetDepth, begins, finishes, physicalOnly;
+static PAINTSTRUCT expected[12];
+static bool invalidate, painting;
+static BOOL pEndPaint(HWND window, const PAINTSTRUCT *paint) {
+    Check(paintDepth && !memcmp(&expected[paintDepth-1],paint,sizeof(*paint)), "original Windows paint data");
+    Check(EndPaint(window,paint) != FALSE, "OS EndPaint");
+    ++finishes;
+    return TRUE;
+}
+#include "syncrash_paint.h"
+
+static void PaintWindow(HWND window) {
+    Check(paintDepth < _countof(expected), "bounded nesting");
+    PAINTSTRUCT ps = {};
+    HDC physical = BeginPaint(window,&ps);
+    Check(physical && ps.hdc == physical, "OS BeginPaint");
+    expected[paintDepth++] = ps;
+    ++begins;
+    HDC dc = SyncrashBorrowPaint(window,&ps,physical);
+    const bool borrowed = dc != physical;
+    const bool overflow = paintDepth > _countof(paints);
+    const bool interrupted = invalidate && paintDepth > 1;
+    Check(dc && dc == ps.hdc && borrowed == (!overflow && !interrupted), "safe paint fallback");
+    if (borrowed) {
+        ps.rcPaint.left = 2345; // The game can modify its copy.
+        Check(SetPixel(dc,1,1,RGB(14,32,55)) != CLR_INVALID, "paint into borrowed context");
+    }
+    if (invalidate && paintDepth == 1) dxw.ResetEmulatedDC();
+    if (paintDepth < targetDepth) SendMessageW(window,WM_PAINT,0,0);
+    if (borrowed) Check(GetPixel(dc,1,1) == RGB(14,32,55), "live paint after nesting");
+    BOOL result = FALSE;
+    if (invalidate && paintDepth == 1) dxw.fullscreen = false;
+    bool handled = SyncrashFinishPaint(window,&ps,result);
+    Check(handled == borrowed, "only finish a tracked paint");
+    if (!handled) {
+        ++physicalOnly;
+        result = pEndPaint(window,&ps);
+    }
+    Check((result != FALSE) == !(invalidate && paintDepth == 1), "draw outcome kept across EndPaint");
+    dxw.fullscreen = true;
+    --paintDepth;
+}
+
+static void PaintTrials(HWND window) {
+    painting = true;
+    for (unsigned i=0; i<102; ++i) {
+        targetDepth = (i == 100) ? 10 : (i == 101) ? 2 : 1;
+        invalidate = i == 101;
+        Check(InvalidateRect(window,NULL,FALSE) != 0, "test paint request");
+        SendMessageW(window,WM_PAINT,0,0);
+        Check(!paintDepth && !paintCount && !drawing.depth && begins == finishes, "balanced paint");
+    }
+    painting = invalidate = false;
+    Check(begins == 112 && physicalOnly == 3, "all paint branches exercised");
+    printf("PASS %u Win32 BeginPaint/EndPaint pairs, nested depth 10, reset during paint, original HDC restored\n",finishes);
+}
+
 static LRESULT CALLBACK TestWindow(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
+    if (message == WM_PAINT && painting) { PaintWindow(hwnd); return 0; }
     if (message == WM_APP + 1) {
         ++resets;
         dxw.ResetEmulatedDC();
@@ -69,6 +134,7 @@ int main(int argc, char **) {
     const bool smooth = RetainedFilterMode() == 2;
     Check(UseRetainedSource() && (!expectDevice || smooth), "expected profile");
     dxw.GDIEmulationMode = GDIMODE_EMULATED;
+    dxw.fullscreen = true;
     unsigned int initial, final;
     _controlfp_s(&initial,0,0);
     WNDCLASSW wc = {};
@@ -91,6 +157,7 @@ int main(int argc, char **) {
             Check(!dxw.ReleaseEmulatedDC(window), "discard invalidated frame");
             Draw(window,expectDevice);
         }
+        if (pass == 1) PaintTrials(window);
         dxw.ResetEmulatedDC();
         Check(!dxw.VirtualHDC && !dxw.VirtualPic, "release resources before window destruction");
         Check(DestroyWindow(window) != 0, "window destruction");

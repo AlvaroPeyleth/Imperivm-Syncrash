@@ -72,7 +72,7 @@ try {
     Invoke-NativeStep (Join-Path $build 'previous.exe')
     Invoke-NativeStep (Join-Path $build 'previous.exe') @('classic')
     Copy-Item -LiteralPath (Join-Path $screen 'profiles/dxwnd-smooth.dxw') -Destination 'dxwnd.dxw' -Force
-    foreach ($file in @('emulateddc.cpp','syncrash_surface.h','syncrash_presenter.h')) {
+    foreach ($file in @('emulateddc.cpp','syncrash_surface.h','syncrash_presenter.h','syncrash_paint.h')) {
         Copy-Item -LiteralPath (Join-Path $changes "dxwnd/$file") -Destination $dll -Force
     }
     Invoke-NativeStep cl.exe ($common + @("/I$dll",$frames,'/Fe:frames.exe') + $graphics)

@@ -44,7 +44,13 @@ La prueba del SDK intenta crear una ventana oculta y un dispositivo Direct3D 9. 
 
 La [prueba de duración del contexto](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52002929529) registró una llamada exitosa a `DeleteDC` antes de devolver el contexto en el código original. La variante lo mantuvo válido durante el dibujo, incluso con dos adquisiciones y un cambio de ventana. Un hilo auxiliar pudo entregar el primer fotograma y ceder el siguiente al principal. El modo clásico acumuló 64 objetos GDI en 32 reinicios con las fuentes originales. La variante volvió al valor inicial tras 500. Los dos perfiles distribuidos usan la superficie persistente, de modo que la cifra del modo clásico no describe una partida normal.
 
-[El ensayo de integración](Runtime/tests/windows.cpp) usa dos ventanas ocultas de Windows por perfil y un mensaje de prueba para solicitar el reinicio durante el dibujo. Utiliza GDI y, si está disponible, Direct3D 9. La prueba de partida sigue pendiente. En paralelo se revisa el emparejamiento de `BeginPaint` y `EndPaint` en el código original de DxWnd.
+[El ensayo de integración](Runtime/tests/windows.cpp) usa dos ventanas ocultas de Windows por perfil y un mensaje de prueba para solicitar el reinicio durante el dibujo. En la [prueba del 26/12](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52003211884) se completaron 16 reinicios y 32 fotogramas por perfil con GDI y Direct3D 9 de Windows. La prueba de partida sigue pendiente.
+
+### Repintado de ventanas
+
+Los dos perfiles usan `GDIEMULATEDC`. En DxWnd 2.06.15, la ruta de pantalla completa intentaba borrar el contexto de `BeginPaint` y terminaba la operación sin entregárselo a [EndPaint](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-endpaint). El [cambio de repintado](Runtime/dxwnd/syncrash_paint.h) conserva los datos originales de Windows en el hilo que los recibió. Devuelve cada contexto incluso si cambia el modo de pantalla o falla la presentación. Si no puede prestar una superficie, deja el contexto original al juego. La compilación comprueba el SHA256 de `user32.cpp` antes de adaptar sus llamadas en la carpeta temporal.
+
+La prueba envía mensajes `WM_PAINT` a la ventana oculta, incluidos repintados anidados, y comprueba la estructura completa entregada a Windows. No se modifican las bibliotecas de Windows.
 
 ## Base upstream
 
