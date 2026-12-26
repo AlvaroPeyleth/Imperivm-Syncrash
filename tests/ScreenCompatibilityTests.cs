@@ -187,6 +187,69 @@ internal static partial class SyncrashTests
         }
     }
 
+    private static void ScreenReappearedDuringRemoval()
+    {
+        using (var f = new Fixture())
+        {
+            ScreenFile[] files = ScreenFixture();
+            string proxy = Path.Combine(f.Root, files[3].Name);
+            string marker = Path.Combine(f.Root, ScreenCompatibility.MarkerName);
+            ScreenCompatibility.Install(f.Root, files, () => f.Apply(), delegate { }, null);
+            IOException error = Throws<IOException>(() => ScreenCompatibility.Remove(f.Root, files, delegate { }, i => {
+                if (i != 2) return;
+                Assert(!File.Exists(proxy), "proxy was not removed first");
+                File.WriteAllBytes(proxy, files[3].Data);
+            }));
+            Assert(error.Message.Contains(files[3].Name) && PatchEngine.HashFile(proxy) == files[3].Hash, "unreported residue");
+            Assert(PatchEngine.HashFile(marker) == PatchEngine.HashBytes(ScreenCompatibility.Marker(files)), "lost record");
+            Assert(ScreenCompatibility.Remove(f.Root, files, delegate { }, null), "retry failed");
+            Assert(!File.Exists(marker) && !File.Exists(proxy), "removal incomplete");
+            Assert(!ScreenCompatibility.Remove(f.Root, files, delegate { }, null), "repeat changed files");
+            Assert(ScreenCompatibility.Install(f.Root, files, () => f.Apply(), delegate { }, null), "cannot reactivate");
+        }
+    }
+
+    private static void ScreenReadOnlyRemoval()
+    {
+        foreach (string name in new[] { ScreenCompatibility.MarkerName, "dxwnd.dxw" })
+        using (var f = new Fixture())
+        {
+            ScreenFile[] files = ScreenFixture();
+            ScreenCompatibility.Install(f.Root, files, () => f.Apply(), delegate { }, null);
+            string path = Path.Combine(f.Root, name);
+            File.SetAttributes(path, FileAttributes.ReadOnly);
+            try
+            {
+                bool called = false;
+                Assert(!ScreenCompatibility.Install(f.Root, files, () => f.Apply(), delegate { }, null), "read-only reinstall");
+                IOException error = Throws<IOException>(() => ScreenCompatibility.Remove(f.Root, files, delegate { }, null,
+                    () => { called = true; return f.Apply(); }));
+                Assert(!called && error.Message.Contains(name) && error.Message.Contains("solo lectura"), "missing preflight");
+                Assert(ScreenCompatibility.Inspect(f.Root, files), "partially removed read-only installation");
+                Assert((File.GetAttributes(path) & FileAttributes.ReadOnly) != 0, "read-only flag cleared");
+            }
+            finally { File.SetAttributes(path, FileAttributes.Normal); }
+            Assert(ScreenCompatibility.Remove(f.Root, files, delegate { }, null), "retry after restoring write access");
+        }
+    }
+
+    private static void ScreenLateConflict()
+    {
+        using (var f = new Fixture())
+        {
+            ScreenFile[] files = ScreenFixture();
+            string path = Path.Combine(f.Root, files[3].Name);
+            Throws<IOException>(() => ScreenCompatibility.Install(f.Root, files, delegate {
+                PatchStatus status = f.Apply();
+                File.WriteAllBytes(path, files[3].Data);
+                return status;
+            }, delegate { }, null));
+            Assert(!File.Exists(Path.Combine(f.Root, ScreenCompatibility.MarkerName)), "adopted a late foreign file");
+            Assert(PatchEngine.HashFile(path) == files[3].Hash, "late foreign file lost");
+            Assert(!File.Exists(Path.Combine(f.Root, files[0].Name)), "partial install after conflict");
+        }
+    }
+
     private static void ScreenConcurrent()
     {
         using (var f = new Fixture())

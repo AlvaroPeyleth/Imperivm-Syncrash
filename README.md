@@ -124,6 +124,6 @@ En Windows, con **PowerShell 7.6.5 (`pwsh`)**, .NET SDK `8.0.400` y referencias 
 & ./scripts/compare-builds.ps1 -OutputDirectory ./work/mi-comparacion
 ```
 
-Los comandos anteriores generan la versión `1.0.9`, con seis protecciones de cierres, voces y sin pantalla. Para el EXE completo, añade `-ScreenBundleDirectory <bundle revisado>` a cada comando: el build valida por hash componentes, perfiles y fuentes antes de incrustarlos. No descarga dependencias ni sobrescribe un EXE existente. [Protección, hashes, pruebas y límites](docs/SALIDA_SALA_EXPERIMENTAL.md).
+Los comandos generan una compilación de desarrollo con seis protecciones de cierres y voces, sin pantalla. Conserva la numeración `1.0.9` y contiene [cambios aún sin publicar](docs/FUNCIONAMIENTO.md#cambios-en-desarrollo-desde-v109). Para el EXE completo, añade `-ScreenBundleDirectory <bundle revisado>` a cada comando. El proceso comprueba por hash los componentes, perfiles y fuentes antes de incrustarlos. No descarga dependencias ni sobrescribe un EXE existente. Consulta la [ficha de la entrega publicada](docs/ENTREGA_ACTUAL.md) para verificar la descarga.
 
 [Funcionamiento](docs/FUNCIONAMIENTO.md) · [Transparencia](docs/TRANSPARENCIA.md) · [Cambios](CHANGELOG.md) · [Hoja de ruta](docs/ROADMAP.md) · [Plan de pruebas](docs/PLAN_DE_EJECUCION.md)

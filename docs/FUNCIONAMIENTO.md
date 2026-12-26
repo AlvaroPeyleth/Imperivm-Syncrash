@@ -54,3 +54,11 @@ La retirada valida el registro y los hashes de todos los componentes de pantalla
 La [ficha de v1.0.6](CANDIDATO_1.0.6.md) identifica su binario y las pruebas de archivos e interfaz. No equivalen a una partida ni a validar todos los DPI o lectores de pantalla.
 
 Disponible desde [v1.0.6](CANDIDATO_1.0.6.md), publicada el 28/09/2026. La ficha histórica de v1.0.5 conserva su anterior botón de restauración. El trabajo online sigue pendiente.
+
+## Cambios en desarrollo desde v1.0.9
+
+Estos cambios del código fuente aún no forman parte de la [descarga publicada](ENTREGA_ACTUAL.md).
+
+**Pantalla adaptable.** Antes de retirar la pantalla, Syncrash comprueba si el registro o alguno de sus componentes es de solo lectura. En ese caso se detiene antes de aplicar el parche base o de retirar el primer archivo. Al instalar, vuelve a comprobar los destinos después de aplicar el parche base y antes de registrar los componentes.
+
+Si un componente reaparece durante la retirada, Syncrash avisa y conserva el registro. Mantén el juego cerrado, comprueba qué ha restaurado el archivo y vuelve a aplicar con la casilla desmarcada. Si has modificado el archivo, guarda tu copia antes de reintentar. Estas comprobaciones no impiden que otros programas escriban después de la última revisión.

@@ -42,6 +42,9 @@ internal static partial class SyncrashTests
         Run("screen rejects altered payload and a running game", ScreenInvalidPayload);
         Run("screen changed file prevents any removal", ScreenChangedRemoval);
         Run("screen removal interruption retains ownership for recovery", ScreenInterruptedRemoval);
+        Run("screen removal retains the record if a component reappears", ScreenReappearedDuringRemoval);
+        Run("screen read-only files block removal before any changes", ScreenReadOnlyRemoval);
+        Run("screen install rechecks conflicts after the base patch", ScreenLateConflict);
         Run("screen concurrent install excluded", ScreenConcurrent);
         Run("embedded sources export and no overwrite", EmbeddedSources);
         Run("voice three-language lifecycle and idempotence", VoiceLifecycle);
