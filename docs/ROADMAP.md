@@ -12,6 +12,8 @@ La [guía del aplicador](FUNCIONAMIENTO.md#estabilidad-del-aplicador) explica c�
 
 ## Siguientes pasos de Steam
 
+Validar la [recuperación gráfica durante el juego](../src/Screen/README.md#pérdida-de-la-imagen-durante-la-partida) en varios equipos. La rama experimental deja intactas las seis protecciones de partida y de menús de la descarga actual.
+
 La [protección de maldición del 09/10](MALDICION_EXPERIMENTAL.md) está integrada por defecto en el parche publicado `1.0.8`, por decisión del usuario. Se conserva su retirada individual. Queda comprobar continuidad en partida y multijugador. Community v12 exacto solo admite las órdenes individuales de maldición y las protecciones online, sin habilitar las opciones normales del mod.
 
 El [ajuste de casillas e interfaz](FUNCIONAMIENTO.md#casillas-unificadas) está disponible desde v1.0.6. Pantalla y voces se retiran al desmarcar y aplicar.

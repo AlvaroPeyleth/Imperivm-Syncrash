@@ -74,3 +74,10 @@
 !/src/Screen/Runtime/tests/
 /src/Screen/Runtime/tests/*
 !/src/Screen/Runtime/tests/startup.cpp
+!/src/Screen/Runtime/proxy/adaptive_screen.cpp
+!/src/Screen/Runtime/tests/frames.cpp
+!/src/Screen/Runtime/dxwnd/
+/src/Screen/Runtime/dxwnd/*
+!/src/Screen/Runtime/dxwnd/emulateddc.cpp
+!/src/Screen/Runtime/dxwnd/syncrash_surface.h
+!/src/Screen/Runtime/dxwnd/syncrash_presenter.h

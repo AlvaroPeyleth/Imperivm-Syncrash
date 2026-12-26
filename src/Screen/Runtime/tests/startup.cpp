@@ -12,7 +12,8 @@ static void Check(bool ok, const char *what) {
     }
 }
 
-static bool monitorReady, libraryReady, exportsReady;
+static bool monitorReady, libraryReady, exportsReady, dpiReady, adaptive = true;
+static unsigned dpiAttempts;
 static unsigned probes, loads, starts, stops, configurations, inits, trials;
 static DWORD FakeExe(HMODULE, char *out, DWORD capacity) {
     const char name[] = "X:\\Game\\gbr.exe";
@@ -38,18 +39,25 @@ bool ConfigureAdaptiveScreen(TARGETMAP *map) {
     ++probes;
     map->resw = 1920;
     map->resh = 1080;
-    map->sizx = 2560;
-    map->sizy = 1440;
+    map->coordinates = 0;
+    map->posx = 100;
+    map->posy = 50;
+    map->sizx = 1600;
+    map->sizy = 900;
     return monitorReady;
 }
+bool EnableAdaptiveDpi() { ++dpiAttempts; return dpiReady; }
 void StartPresentationTrial(HMODULE) { ++trials; }
 static int Start() { ++starts; return 0; }
 static int Stop() { ++stops; DxWndEndHook(); return 0; }
 static int Configure(DXWNDSTATUS *state, TARGETMAP *map) {
     ++configurations;
     Check(state->Status == DXW_RUNNING && map->index == -1, "target metadata");
-    Check(map->resw == 1920 && map->resh == 1080 && map->sizx == 2560 && map->sizy == 1440,
-        "internal and output dimensions");
+    Check(map->resw == 1920 && map->resh == 1080 && map->coordinates == 0, "internal size");
+    if (adaptive)
+        Check(map->sizx == 1600 && map->sizy == 900 && map->posx == 100 && map->posy == 50, "detected placement");
+    else
+        Check(map->sizx == 2560 && map->sizy == 1440 && map->posx == 440 && map->posy == 0, "fixed profile");
     Check(map->RendererId == 5 && map->flags == 679608356, "game profile preserved");
     return 0;
 }
@@ -66,7 +74,7 @@ static void NoHooks() {
     Check(!starts && !stops && !inits && !configurations && !trials, "no partial initialization");
     Check(GetFileAttributesA(".\\dxwnd.lockfile.tmp") == INVALID_FILE_ATTRIBUTES, "claim released");
 }
-int main() {
+int main(int argc, char **) {
     char name[] = "WinMM", path[MAX_PATH] = {}, dir[MAX_PATH] = {};
     Check(MatchesGame("C:\\A\\GBR.EXE", "*\\gbr.exe"), "case-independent suffix");
     Check(MatchesGame("gbr.exe", "GBR.EXE"), "exact executable");
@@ -78,6 +86,17 @@ int main() {
     Check(!DisplayLibraryPath(dir, path), "oversize path rejected without CRT termination");
     Check(DisplayLibraryPath("X:\\Game\\", path) && !strcmp(path, "X:\\Game\\dxwnd.dll"), "separator");
     Check(!DisplayLibraryPath("", path), "empty directory");
+
+    if (argc > 1) {
+        adaptive = false;
+        Check(WritePrivateProfileStringA("syncrash", "adaptive1080", "0", DxWndIniPath) != 0, "fixed fixture");
+        libraryReady = exportsReady = true;
+        InitDxWnd(name);
+        Check(!probes && !dpiAttempts && starts == 1 && configurations == 1 && inits == 1, "skip DPI in fixed mode");
+        DxWndEndHook();
+        puts("PASS fixed profile without DPI change or monitor detection");
+        return 0;
+    }
 
     // A failed monitor probe used to call ExitProcess(ERROR_NOT_SUPPORTED).
     InitDxWnd(name);
@@ -91,10 +110,15 @@ int main() {
     InitDxWnd(name);
     Check(loads == 2, "partial optional module");
     NoHooks();
+    Check(dpiAttempts == 0, "no DPI change on earlier failure");
     exportsReady = true;
     InitDxWnd(name);
+    NoHooks();
+    Check(dpiAttempts == 1, "DPI failure returned to the game");
+    dpiReady = true;
     InitDxWnd(name);
-    Check(loads == 3 && starts == 1 && inits == 1 && configurations == 1 && trials == 1, "single startup");
+    InitDxWnd(name);
+    Check(loads == 4 && dpiAttempts == 2 && starts == 1 && inits == 1 && configurations == 1 && trials == 1, "single startup");
     DxWndEndHook();
     DxWndEndHook();
     Check(stops == 1, "single shutdown including nested and repeated requests");

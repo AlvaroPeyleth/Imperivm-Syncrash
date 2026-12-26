@@ -32,8 +32,15 @@ $build = (New-Item -ItemType Directory -Path (Join-Path $out 'build')).FullName
 $proxy = Join-Path $out 'proxy'
 Expand-Archive -LiteralPath $proxyZip -DestinationPath $proxy
 $src = Join-Path $proxy 'source'
-Copy-Item -LiteralPath (Join-Path $changes 'proxy/init.cpp') -Destination $src -Force
+foreach ($file in @('init.cpp', 'adaptive_screen.cpp')) {
+    Copy-Item -LiteralPath (Join-Path $changes "proxy/$file") -Destination $src -Force
+}
 $common = @('/nologo','/MT','/O2','/EHsc','/W3','/D_CRT_SECURE_NO_WARNINGS')
+$dxZip = Join-Path $screen 'Sources/syncrash-dxwnd-changes.zip'
+Confirm-SourceHash $dxZip 'a513116c3d82dc6a4d857b097f8ee23b10df3b341674c8cdd815c1e9620b6a26'
+$dx = Join-Path $out 'dx'
+Expand-Archive -LiteralPath $dxZip -DestinationPath $dx
+$dll = Join-Path $dx 'source/dll'
 Push-Location -LiteralPath $build
 try {
     Copy-Item -LiteralPath (Join-Path $screen 'profiles/dxwnd-smooth.dxw') -Destination 'dxwnd.dxw'
@@ -42,6 +49,7 @@ try {
         Invoke-NativeStep cl.exe ($common + @("/I$src",$file,"/Fe:$test.exe",'/link','user32.lib','gdi32.lib'))
         Invoke-NativeStep (Join-Path $build "$test.exe")
     }
+    Invoke-NativeStep (Join-Path $build "startup.exe") @('fixed')
     # Link the same implementation tested above into the existing graphics component.
     $sources = 'winmm.cpp','init.cpp','presentation.cpp','adaptive_screen.cpp','black_borders.cpp' |
         ForEach-Object { Join-Path $src $_ }
@@ -49,6 +57,22 @@ try {
         @('/link',"/DEF:$src\winmm.def",'/OUT:winmm.dll','/MACHINE:X86','/DYNAMICBASE','/NXCOMPAT',
             'user32.lib','gdi32.lib','ole32.lib','uuid.lib'))
     Get-FileHash -LiteralPath 'winmm.dll' -Algorithm SHA256 | Format-List
+
+    # Compare identical callbacks against the bundled code and the overlay.
+    $frames = Join-Path $changes 'tests/frames.cpp'
+    $graphics = @('/link','user32.lib','gdi32.lib')
+    Invoke-NativeStep cl.exe ($common + @("/I$dll",'/DSYNCRASH_PREVIOUS',$frames,'/Fe:previous.exe') + $graphics)
+    Invoke-NativeStep (Join-Path $build 'previous.exe')
+    foreach ($file in @('emulateddc.cpp','syncrash_surface.h','syncrash_presenter.h')) {
+        Copy-Item -LiteralPath (Join-Path $changes "dxwnd/$file") -Destination $dll -Force
+    }
+    Invoke-NativeStep cl.exe ($common + @("/I$dll",$frames,'/Fe:frames.exe') + $graphics)
+    Invoke-NativeStep (Join-Path $build 'frames.exe')
+    Invoke-NativeStep cl.exe ($common + @((Join-Path $dx 'surface-tests.cpp'),'/Fe:surface.exe') + $graphics)
+    Invoke-NativeStep (Join-Path $build 'surface.exe')
+    # Also type-check the implementation with the actual SDK interfaces.
+    Invoke-NativeStep cl.exe ($common + @((Join-Path $dx 'presenter-tests.cpp'),'/Fe:presenter.exe') + $graphics)
+
 } finally {
     Pop-Location
 }

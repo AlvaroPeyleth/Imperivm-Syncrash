@@ -21,6 +21,7 @@ static int GetIntEntry(const char *tag, int fallback)
 
 void StartPresentationTrial(HMODULE);
 bool ConfigureAdaptiveScreen(TARGETMAP *);
+bool EnableAdaptiveDpi();
 
 static bool MatchesGame(const char *path, const char *filter)
 {
@@ -141,10 +142,7 @@ void InitDxWnd(char *)
 
     TARGETMAP adaptive = {};
     const bool useAdaptive = GetPrivateProfileIntA("syncrash", "adaptive1080", 1, DxWndIniPath) != 0;
-    if (useAdaptive && !ConfigureAdaptiveScreen(&adaptive)) {
-        OutputDebugStringA("Syncrash: display unavailable, continuing without adaptive screen.\n");
-        return;
-    }
+    if (useAdaptive && !ConfigureAdaptiveScreen(&adaptive)) return;
 
     // One instance per game directory. Windows releases the delete-on-close
     // handle on exit. Give up the claim immediately if setup cannot proceed.
@@ -163,6 +161,10 @@ void InitDxWnd(char *)
     EndHook_ stop = reinterpret_cast<EndHook_>(GetProcAddress(module, "EndHook"));
     if (!start || !configure || !init || !stop) {
         // This runs during DLL initialization. Avoid unloading another module here.
+        CloseHandle(claim);
+        return;
+    }
+    if (useAdaptive && !EnableAdaptiveDpi()) {
         CloseHandle(claim);
         return;
     }

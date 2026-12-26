@@ -26,7 +26,15 @@ las fuentes incrustadas y verificadas en el EXE.
 
 En el proxy de v1.0.10, si fallaba la detección del monitor, la escala DPI o la geometría, `InitDxWnd` terminaba el juego con `ExitProcess(ERROR_NOT_SUPPORTED)`. La [variante de prueba](Runtime/proxy/init.cpp) devuelve el control al juego sin activar la pantalla adaptable. En ese caso el propio juego vuelve a gestionar su modo de pantalla. Una ruta truncada, una biblioteca opcional ausente o una inicialización incompleta tampoco deben dejar activa parte de la capa gráfica.
 
-[El ensayo de arranque](Runtime/tests/startup.cpp) utiliza el perfil real con servicios gráficos simulados. Comprueba el retorno tras el fallo del monitor, las rutas límite, una biblioteca incompleta y la entrada y salida correctas con el perfil normal. [El script de Windows x86](../../scripts/test-game-runtime.ps1) prepara las fuentes en una carpeta nueva, ejecuta los ensayos y compila el componente con Visual C++ 2022. No inicia Imperivm. La prueba real de arranque sigue pendiente.
+[El ensayo de arranque](Runtime/tests/startup.cpp) utiliza el perfil real con servicios gráficos simulados. Comprueba el retorno tras el fallo del monitor, las rutas límite, una biblioteca incompleta y la entrada y salida correctas con el perfil normal. [El script de Windows x86](../../scripts/test-game-runtime.ps1) prepara las fuentes en una carpeta nueva, ejecuta los ensayos y compila el componente con Visual C++ 2022. No inicia Imperivm. La prueba real de arranque sigue pendiente. El [primer ensayo alojado](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52000921786) comprobó la salida sin monitor y compiló el proxy. La siguiente variante aplaza el cambio de DPI hasta validar tanto la pantalla como el componente opcional.
+
+### Pérdida de la imagen durante la partida
+
+El [presentador](Runtime/dxwnd/syncrash_presenter.h) desvincula las referencias antes de liberarlas. Si Direct3D envía otro mensaje durante esa liberación, el segundo reinicio no puede volver a liberar los mismos recursos. La [capa de dibujo](Runtime/dxwnd/emulateddc.cpp) pospone los reinicios recibidos durante un fotograma o en otro hilo hasta una adquisición segura. No espera dentro del mensaje. También conserva el resultado real si falla la copia alternativa por GDI.
+
+Al perder el dispositivo o fallar una transferencia, se descarta el estado gráfico fallido, se intenta presentar la imagen original por GDI y se espera un segundo antes de volver a probar la GPU. Se mantienen los píxeles internos y las opciones de la partida. Se comprueba el espacio de cada fila antes de copiar y se libera cada bloqueo adquirido.
+
+[El ensayo de fotogramas](Runtime/tests/frames.cpp) compara la misma secuencia de liberación con las fuentes de v1.0.10 y con el código en desarrollo. Utiliza mapas de bits GDI reales y dobles de Direct3D con fallos controlados. La prueba interactiva de GPU requiere un escritorio y un dispositivo real. No se ha atribuido a este mecanismo un cierre de partida concreto.
 
 ## Base upstream
 
