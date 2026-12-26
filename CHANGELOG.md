@@ -1,6 +1,8 @@
 # Historial de versiones
 
-## En desarrollo · 26 y 27 de diciembre de 2026
+## Pantalla x86 · Prueba 1 · 27 de diciembre de 2026
+
+[Descarga experimental](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/tag/pantalla-x86-2026.12.27-rc.1) para una copia aislada de Steam sin mods. Incluye las [fuentes, las pruebas y los hashes del paquete](src/Screen/README.md#paquete-de-prueba-x86). La continuidad en una partida real sigue pendiente.
 
 - [Pantalla durante el juego](src/Screen/README.md#estabilidad-durante-el-juego). Si no se puede determinar la posición del monitor principal, el componente experimental deja que Imperivm continúe con su pantalla original. La descarga de v1.0.10 sigue sin cambios.
 - [Recuperación gráfica experimental](src/Screen/README.md#pérdida-de-la-imagen-durante-la-partida). Se evita una segunda liberación de recursos durante un reinicio anidado y se intenta continuar por GDI cuando falla Direct3D. Se pospone la limpieza mientras el juego usa el contexto de dibujo y se limita la recreación del dispositivo tras cambios de modo repetidos.

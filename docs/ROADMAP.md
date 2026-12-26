@@ -12,7 +12,7 @@ La [guía del aplicador](FUNCIONAMIENTO.md#estabilidad-del-aplicador) explica c�
 
 ## Siguientes pasos de Steam
 
-Validar la [recuperación gráfica durante el juego](../src/Screen/README.md#pérdida-de-la-imagen-durante-la-partida) en varios equipos. La rama experimental deja intactas las seis protecciones de partida y de menús de la descarga actual.
+Validar la [prueba de pantalla x86](../src/Screen/README.md#paquete-de-prueba-x86) durante partidas reales en varios equipos. Se ha comprobado la recuperación gráfica en Windows y se han reproducido ambas DLL desde sus fuentes. Queda medir el efecto en los cierres de Imperivm. Se mantienen las seis protecciones de partida y de menús de v1.0.10.
 
 La [protección de maldición del 09/10](MALDICION_EXPERIMENTAL.md) está integrada por defecto en el parche publicado `1.0.8`, por decisión del usuario. Se conserva su retirada individual. Queda comprobar continuidad en partida y multijugador. Community v12 exacto solo admite las órdenes individuales de maldición y las protecciones online, sin habilitar las opciones normales del mod.
 

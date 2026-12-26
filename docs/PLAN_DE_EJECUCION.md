@@ -10,7 +10,7 @@ Voces cubre español, italiano e inglés con WAV sueltos extraídos de los PAK i
 
 ## Siguiente paso
 
-Validar el [paquete gráfico de prueba](../src/Screen/README.md#paquete-de-prueba-x86) en una copia aislada de Imperivm. Comprobar el arranque en el menú con y sin detección de monitor, la entrada y salida de partida, el guardado y la recarga. Mantener la resolución interna admitida de 1920×1080. Durante la partida, alternar Alt+Tab, minimización y restauración. Comprobar el retorno del suavizado después de perder el dispositivo y que la salida por GDI conserva la imagen.
+Probar [Pantalla x86 · Prueba 1](../src/Screen/README.md#paquete-de-prueba-x86) en una copia aislada de Steam sin mods. Comparar la misma escena con la pantalla original y con el paquete. Registrar por separado cierres, pérdida de imagen y errores de sincronización. Comprobar el arranque en el menú con y sin detección de monitor, la entrada y salida de partida, el guardado y la recarga. Mantener la resolución interna admitida de 1920×1080. Durante la partida, alternar Alt+Tab, minimización y restauración. Comprobar el retorno del suavizado después de perder el dispositivo y que la salida por GDI conserva la imagen.
 
 Verificar el arranque en Steam sin mods después de aplicar o retirar las opciones y cambiar de idioma. La [ficha de entrega](ENTREGA_ACTUAL.md) separa las pruebas ya realizadas sobre copias de las que requieren abrir el juego. En caso de interrupción, seguir las indicaciones de [pantalla](FUNCIONAMIENTO.md#recuperación-de-pantalla) y [voces](FUNCIONAMIENTO.md#recuperación-de-voces) antes de jugar.
 
