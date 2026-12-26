@@ -51,6 +51,14 @@ try {
         Invoke-NativeStep (Join-Path $build "$test.exe")
     }
     Invoke-NativeStep (Join-Path $build "startup.exe") @('fixed')
+    # Reproduce focus loss inside positioning with the original event handler.
+    $focus = Join-Path $changes 'tests/focus.cpp'
+    $ui = @('/link','user32.lib','gdi32.lib')
+    Invoke-NativeStep cl.exe ($common + @("/I$src",'/DSYNCRASH_PREVIOUS',$focus,'/Fe:old-focus.exe') + $ui)
+    Invoke-NativeStep (Join-Path $build 'old-focus.exe')
+    Copy-Item -LiteralPath (Join-Path $changes 'proxy/black_borders.cpp') -Destination $src -Force
+    Invoke-NativeStep cl.exe ($common + @("/I$src",$focus,'/Fe:focus.exe') + $ui)
+    Invoke-NativeStep (Join-Path $build 'focus.exe')
     # Link the same implementation tested above into the existing graphics component.
     $sources = 'winmm.cpp','init.cpp','presentation.cpp','adaptive_screen.cpp','black_borders.cpp' |
         ForEach-Object { Join-Path $src $_ }

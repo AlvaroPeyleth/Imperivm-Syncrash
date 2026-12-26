@@ -83,3 +83,5 @@
 !/src/Screen/Runtime/dxwnd/syncrash_presenter.h
 !/src/Screen/Runtime/tests/windows.cpp
 !/src/Screen/Runtime/dxwnd/syncrash_paint.h
+!/src/Screen/Runtime/proxy/black_borders.cpp
+!/src/Screen/Runtime/tests/focus.cpp
