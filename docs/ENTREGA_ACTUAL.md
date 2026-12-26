@@ -1,6 +1,8 @@
 # Syncrash · Ficha de entrega
 
-## Candidata v1.0.10 · 26/12/2026
+## Entrega actual · v1.0.10 · 26/12/2026
+
+**[Descargar Syncrash.exe](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/download/v1.0.10/Syncrash.exe)** · [Sumas y licencia](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/tag/v1.0.10) · [Código de la entrega](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/tree/v1.0.10)
 
 Esta revisión experimental mejora la [estabilidad del aplicador](FUNCIONAMIENTO.md#estabilidad-del-aplicador) y añade el [diagnóstico de las seis protecciones](FUNCIONAMIENTO.md#comprobar-las-protecciones). Mantiene las mismas recetas del juego y los componentes gráficos de v1.0.9. La aplicación general está destinada a **Steam sin mods**.
 
@@ -11,7 +13,15 @@ Esta revisión experimental mejora la [estabilidad del aplicador](FUNCIONAMIENTO
 | SHA256 del EXE | `9eb767530ecade74d957a835a0bab604b4ef934e4474920b4c79c43955e058f6` |
 | SHA256 de `gbr.exe` con seis protecciones y LAA | `f34b4684bf65eab26fa7e6f65ec5ffd196846d7fb4f0c0501a620cf9f280db04` |
 
-**Comprobaciones en Windows.** Pasaron las 82 pruebas automáticas tanto en la compilación base como en la completa. Incluyen las 18 recetas incrustadas, la sustitución del ejecutable, bloqueos del registro, dependencias de pantalla, recuperación de voces y respuestas tardías de la ventana. Durante el desarrollo se comprobaron además 46 casos de bibliotecas Steam sintéticas, incluidos permisos denegados, y se ensayó la exclusión de uniones de directorios.
+**Publicación verificada.** La etiqueta `v1.0.10` corresponde al commit limpio [`03e1124`](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/commit/03e112468b0e5a9b24aedfe951a44863169cbb58). Dos compilaciones completas fueron idénticas byte a byte y el preparador de la entrega reprodujo el mismo EXE. [GitHub Actions](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/51998968260) pasó las pruebas y reprodujo la compilación base sin pantalla. Los tres archivos descargados de GitHub sin iniciar sesión coincidieron byte a byte con el paquete local.
+
+Para comprobar la descarga, abre PowerShell en la carpeta donde guardaste el archivo. Compara el resultado con el SHA256 del EXE de la tabla.
+
+```powershell
+(Get-FileHash -Algorithm SHA256 -LiteralPath .\Syncrash.exe).Hash
+```
+
+**Comprobaciones en Windows.** Pasaron las 82 pruebas automáticas tanto en la compilación base como en la completa. Incluyen las 18 recetas incrustadas, la sustitución del ejecutable, bloqueos del registro, dependencias de pantalla, recuperación de voces y respuestas tardías de la ventana. También se comprobaron 46 casos de bibliotecas Steam sintéticas, incluidos permisos denegados, y se ensayó la exclusión de uniones de directorios.
 
 **301 operaciones por línea de órdenes con el EXE completo.**
 
@@ -20,7 +30,7 @@ Esta revisión experimental mejora la [estabilidad del aplicador](FUNCIONAMIENTO
 
 **Límites.** Estas pruebas verifican los archivos y el comportamiento del aplicador. No se inició el juego ni se probaron partidas, reconexión o continuidad multijugador con esta versión. Los [escenarios de sala y emparejamiento](SALIDA_SALA_EXPERIMENTAL.md) conservan su validación histórica. La recuperación de desincronizaciones sigue pendiente.
 
-## Entrega actual: v1.0.9 · 13/10/2026
+## Histórico · v1.0.9 · 13/10/2026
 
 Añade dos protecciones online: salida de sala y detención de emparejamiento, con seis protecciones de cierres en total. Conserva LAA, pantalla adaptable y voces. [Funcionamiento, mantenimiento y límites](SALIDA_SALA_EXPERIMENTAL.md).
 
@@ -33,7 +43,7 @@ Añade dos protecciones online: salida de sala y detención de emparejamiento, c
 
 40 pruebas automáticas con el aplicador final, 86 operaciones CLI sobre copias reales y dos compilaciones completas idénticas. El delta nativo es idéntico a RC2; sus cuatro escenarios de emparejamiento emulados y los cuatro de salida de sala de RC1 conservan su versión y límites en la [ficha técnica](SALIDA_SALA_EXPERIMENTAL.md). No se ha repetido el juego real ni validado continuidad de menú, reconexión o multijugador.
 
-**Publicada como v1 experimental y entrega más reciente.** [Descargar Syncrash v1.0.9](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/tag/v1.0.9). El preparador reprodujo el EXE desde el commit limpio `2937efc4935bde4283340e695c4bc1bdc990c722`, fuente del tag `v1.0.9`. [CI correcto](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/38412687986). EXE, sumas y licencia descargados de GitHub y cotejados por hash con el paquete preparado. La entrega no incluye el gestor de mods experimental privado.
+**Publicada como v1 experimental.** [Descargar Syncrash v1.0.9](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/tag/v1.0.9). El preparador reprodujo el EXE desde el commit limpio `2937efc4935bde4283340e695c4bc1bdc990c722`, fuente del tag `v1.0.9`. [CI correcto](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/38412687986). EXE, sumas y licencia descargados de GitHub y cotejados por hash con el paquete preparado. La entrega no incluye el gestor de mods experimental privado.
 
 ### Reproducir la v1.0.9 desde Git
 

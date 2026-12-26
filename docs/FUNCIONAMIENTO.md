@@ -67,7 +67,7 @@ En PowerShell, abre la carpeta de Syncrash, cierra el juego y sustituye la ruta 
 
 `--check` comprueba la instalación Steam vanilla y muestra la cobertura del ejecutable por su hash verificado. El original indica 0/6. El estado completo indica 6/6 y memoria ampliada (LAA). Si faltan protecciones, la aplicación normal instala el conjunto completo. Las comprobaciones de pantalla y voces se hacen por separado. Un resultado 6/6 identifica el contenido del archivo y no predice la estabilidad de una partida.
 
-El código de salida 3 significa que el estado solicitado ya se cumple. El 0 indica una comprobación aplicable o una operación realizada. El 1 señala un error y el 2 un uso incorrecto. Ante otra operación en curso, espera a que termine antes de reintentar.
+El código de salida 3 significa que el estado solicitado ya se cumple. El 0 indica una comprobación aplicable o una operación realizada. El 1 señala un error y el 2 un uso incorrecto. El 4 indica que hay otra operación en curso. Espera a que termine antes de reintentar.
 
 ## Estabilidad del aplicador
 

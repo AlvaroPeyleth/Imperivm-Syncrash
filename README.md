@@ -15,7 +15,7 @@
 
 Syncrash es un parche independiente para **Imperivm RTC: HD Edition — Great Battles of Rome**, pensado para la edición de Steam sin mods (**Steam vanilla**). El proyecto investiga los cierres y las desincronizaciones del juego.
 
-**Syncrash v1.0.10 · Estabilidad y recuperación.** La ventana responde mientras busca el juego. El aplicador verifica el archivo temporal justo antes de sustituir `gbr.exe` y permite retomar la instalación de pantalla y voces tras una interrupción. [Consulta la versión distribuida y su hash](docs/ENTREGA_ACTUAL.md).
+**[Syncrash v1.0.10](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/tag/v1.0.10) · Estabilidad y recuperación.** La ventana responde mientras busca el juego. El aplicador verifica el archivo temporal justo antes de sustituir `gbr.exe` y permite retomar la instalación de pantalla y voces tras una interrupción. [Consulta la versión distribuida y su hash](docs/ENTREGA_ACTUAL.md).
 
 **Sigue siendo experimental.** Conserva las seis protecciones de v1.0.9. Si ya tenías las seis y la memoria ampliada, el ejecutable del juego queda igual. Esta actualización mejora el aplicador. No resuelve todos los cierres ni las desincronizaciones.
 
@@ -29,7 +29,7 @@ Syncrash amplía la memoria disponible y ofrece pantalla adaptable con suavizado
 
 ## Descargar y jugar
 
-Descarga **[Syncrash.exe desde la última versión](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/latest)**. No necesitas PowerShell ni instalar nada más.
+Descarga **[Syncrash.exe](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/latest/download/Syncrash.exe)**. Puedes [verificar el archivo](docs/ENTREGA_ACTUAL.md) antes de abrirlo. El aplicador funciona sin instalar nada más.
 
 1. Cierra Imperivm y abre **Syncrash.exe**.
 2. Si no encuentra el juego, pulsa **Elegir…** y selecciona el `gbr.exe` de tu edición de Steam sin mods.
