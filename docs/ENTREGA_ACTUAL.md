@@ -1,8 +1,8 @@
 # Syncrash · Ficha de entrega
 
-## Syncrash v1.0.11 · 27/12/2026
+## Entrega actual · v1.0.11 · 27/12/2026
 
-**[Descargar Syncrash.exe · Última versión](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/latest/download/Syncrash.exe)** · [Código de la compilación](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/commit/16216404bf07d9a8e07d91a7f7fb817fb0887ffe)
+**[Descargar Syncrash.exe · Última versión](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/latest/download/Syncrash.exe)** · [Código de la compilación](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/commit/16216404bf07d9a8e07d91a7f7fb817fb0887ffe) · [Notas de v1.0.11](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/tag/v1.0.11)
 
 El EXE incluye las seis protecciones, la ampliación de memoria, la [pantalla adaptable](../src/Screen/README.md#estabilidad-durante-el-juego) y la reparación de voces. Para instalar o actualizar en **Steam sin mods**, cierra el juego, abre `Syncrash.exe`, deja marcada **Añadir pantalla adaptable** y pulsa **Aplicar parche**. Si usabas v1.0.10, puedes actualizar directamente. [Recuperación y retirada](FUNCIONAMIENTO.md#recuperación-de-pantalla).
 
@@ -13,7 +13,7 @@ El EXE incluye las seis protecciones, la ampliación de memoria, la [pantalla ad
 | SHA256 del EXE | `cb855f773d829bb752bb51e05c2a3045436a96e78522789c3f0e3e7d16d42e5a` |
 | SHA256 de `gbr.exe` con seis protecciones y LAA | `f34b4684bf65eab26fa7e6f65ec5ffd196846d7fb4f0c0501a620cf9f280db04` |
 
-**Compilación verificada.** Esta ficha identifica el archivo preparado en Windows. El enlace de la cabecera apunta siempre a la última publicación. Consulta [las versiones publicadas](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases) para confirmar la etiqueta disponible.
+**Publicación verificada.** La etiqueta `v1.0.11` apunta a [`d89c36b`](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/commit/d89c36b8356d4bcbbd61043fed8eed3d807abcb7). Desde la compilación probada únicamente cambiaron la portada, el historial y esta ficha. `Syncrash.exe` es el único archivo adjunto. Se [compararon sin iniciar sesión](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52028022347/job/160867481508) el archivo de la versión y el del enlace permanente de la portada. Ambos coincidieron byte por byte con el ejecutable comprobado. Las licencias y las fuentes de pantalla están integradas.
 
 Para comprobar la descarga, abre PowerShell en la carpeta donde guardaste el archivo. Compara el resultado con el SHA256 del EXE de la tabla.
 
