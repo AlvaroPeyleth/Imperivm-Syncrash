@@ -42,6 +42,8 @@ Puedes aplicarlo al juego original o actualizar un parche anterior reconocido. S
 
 **Si cambias de idioma:** cierra el juego y vuelve a aplicar Syncrash antes de jugar para actualizar las voces.
 
+**Si la reparación de voces se interrumpe en v1.0.9**, guarda aparte los WAV de otros mods antes de reintentar o retirar. El registro pendiente de esa versión puede incluir rutas en las que aún no ha escrito. Consulta la [corrección en desarrollo y cómo recuperar las voces](docs/FUNCIONAMIENTO.md#recuperación-de-voces).
+
 **Para quitarlo:** desmarca **Añadir pantalla adaptable** y **Reparar voces de unidades**, aplica y después verifica archivos en Steam para recuperar también `gbr.exe`. Puedes retirar solo una función desmarcando su casilla. Steam no elimina por sí solo los WAV añadidos. Syncrash no crea copia de `gbr.exe`.
 
 ## ¿Puedo jugar con alguien que no tiene Syncrash?

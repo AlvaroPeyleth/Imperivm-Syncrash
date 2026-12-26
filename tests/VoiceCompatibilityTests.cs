@@ -100,6 +100,197 @@ internal static partial class SyncrashTests
         }
     }
 
+    private static void InterruptVoices(Fixture f, VoiceCatalog c, string language, int step)
+    {
+        bool reached = false;
+        Throws<IOException>(() => Voices(f, c, language, i => {
+            if (i == step) { reached = true; throw new IOException("interrupted"); }
+        }));
+        Assert(reached, "operation failed before the interruption");
+    }
+
+    private static void PreserveOnRemoval(Fixture f, VoiceCatalog c, VoiceFile foreign)
+    {
+        string path = VoicePath(f, foreign);
+        Directory.CreateDirectory(Path.GetDirectoryName(path));
+        File.WriteAllBytes(path, foreign.Data);
+        Voices(f, c, null);
+        Assert(File.Exists(path) && PatchEngine.HashFile(path) == foreign.Hash, "removed identical foreign WAV");
+        foreach (var file in c.Languages[2].Files)
+            if (file.Destination != foreign.Destination) Assert(!File.Exists(VoicePath(f, file)), "confirmed WAV left behind");
+    }
+
+    private static void VoiceUnwrittenFiles()
+    {
+        foreach (bool switching in new[] { false, true })
+            for (int step = 0; step <= 1; step++)
+                using (var f = new Fixture())
+                {
+                    var c = VoiceFixture();
+                    if (switching) Voices(f, c, "spanish");
+                    var target = c.Languages[switching ? 2 : 0];
+                    InterruptVoices(f, c, target.Language, step);
+                    var missing = target.Files.Find(file => !File.Exists(VoicePath(f, file)));
+                    Assert(missing != null, "expected an unwritten destination");
+                    PreserveOnRemoval(f, c, missing);
+                }
+    }
+
+    private static void VoiceRetiredFiles()
+    {
+        foreach (bool removing in new[] { false, true })
+            using (var f = new Fixture())
+            {
+                var c = VoiceFixture(); Voices(f, c, "spanish");
+                var files = c.Languages[0].Files;
+                if (!removing) File.Delete(VoicePath(f, files[0]));
+                InterruptVoices(f, c, removing ? null : "english", removing ? 1 : 0);
+                PreserveOnRemoval(f, c, files.Find(file => !File.Exists(VoicePath(f, file))));
+            }
+    }
+
+    private static void VoicePendingContent()
+    {
+        foreach (bool changed in new[] { false, true })
+            using (var f = new Fixture())
+            {
+                var c = VoiceFixture(); Voices(f, c, "spanish");
+                InterruptVoices(f, c, "english", 1);
+                var other = c.Languages[changed ? 0 : 2].Files.Find(file =>
+                    File.Exists(VoicePath(f, file)) && PatchEngine.HashFile(VoicePath(f, file)) != file.Hash);
+                string path = VoicePath(f, other);
+                File.WriteAllBytes(path, other.Data);
+                Throws<IOException>(() => Voices(f, c, null));
+                Assert(PatchEngine.HashFile(path) == other.Hash, "accepted the other language at a shared path");
+            }
+    }
+
+    private static void VoiceLateCollision()
+    {
+        using (var f = new Fixture())
+        {
+            var c = VoiceFixture(); var lang = c.Languages[0];
+            VoiceFile foreign = null;
+            Throws<IOException>(() => Voices(f, c, "spanish", i => {
+                if (i != 1) return;
+                foreign = lang.Files.Find(file => !File.Exists(VoicePath(f, file)));
+                File.WriteAllBytes(VoicePath(f, foreign), foreign.Data);
+            }));
+            bool patched = false;
+            Throws<IOException>(() => VoiceCompatibility.Configure(f.Root, c, lang, delegate { }, () => patched = true, null));
+            Assert(!patched, "retried over a foreign WAV");
+            Voices(f, c, null);
+            Assert(PatchEngine.HashFile(VoicePath(f, foreign)) == foreign.Hash, "adopted a late collision");
+        }
+        using (var f = new Fixture())
+        {
+            var c = VoiceFixture(); Voices(f, c, "spanish");
+            var foreign = c.Languages[2].Files[0];
+            string path = VoicePath(f, foreign);
+            Throws<IOException>(() => Voices(f, c, "english", i => {
+                if (i == 0) File.WriteAllBytes(path, foreign.Data);
+            }));
+            Voices(f, c, null);
+            Assert(PatchEngine.HashFile(path) == foreign.Hash, "adopted the new language before writing it");
+        }
+    }
+
+    private static void VoiceBadProgress()
+    {
+        using (var f = new Fixture())
+        {
+            var c = VoiceFixture(); Voices(f, c, "spanish");
+            string marker = Path.Combine(f.Root, VoiceCompatibility.Marker);
+            InterruptVoices(f, c, "english", 0);
+            string pending = File.ReadAllText(marker);
+            foreach (string invalid in new[] {
+                "{\"owner\":\"syncrash-voices-v2\",\"status\":\"pending\",\"languages\":[\"spanish\",\"english\"],\"target_language\":\"english\"}",
+                pending.Replace("XX-----", "XX----"), pending.Replace("XX-----", "XX?----"),
+                pending.Replace("XX-----", "XXX----") }) // Two entries for the same destination.
+            {
+                File.WriteAllText(marker, invalid);
+                bool patched = false;
+                Throws<InvalidDataException>(() => VoiceCompatibility.Configure(f.Root, c, null, delegate { }, () => patched = true, null));
+                Assert(!patched && File.ReadAllText(marker) == invalid, "invalid progress changed the base or record");
+                AssertVoices(f, c, "spanish");
+            }
+            File.WriteAllText(marker, pending);
+            c.Languages[0].Files.Reverse();
+            Throws<InvalidDataException>(() => Voices(f, c, null));
+            AssertVoices(f, c, "spanish");
+        }
+    }
+
+    private static void VoiceReadOnlyRemoval()
+    {
+        foreach (bool protectMarker in new[] { false, true })
+        using (var f = new Fixture())
+        {
+            VoiceCatalog catalog = VoiceFixture();
+            VoiceLanguage language = catalog.Languages[0];
+            Voices(f, catalog, language.Language);
+            string marker = Path.Combine(f.Root, VoiceCompatibility.Marker);
+            string original = PatchEngine.HashFile(marker);
+            string path = protectMarker ? marker : VoicePath(f, language.Files[1]);
+            File.SetAttributes(path, FileAttributes.ReadOnly);
+            try
+            {
+                Assert(!Voices(f, catalog, language.Language), "read-only files prevented an unchanged install");
+                foreach (VoiceLanguage target in new[] { catalog.Languages[1], null })
+                {
+                    bool called = false;
+                    IOException error = Throws<IOException>(() => VoiceCompatibility.Configure(f.Root, catalog, target,
+                        delegate { }, () => called = true, null));
+                    Assert(!called && error.Message.Contains("solo lectura") && error.Message.Contains(Path.GetFileName(path)),
+                        "read-only conflict missed before patching");
+                    Assert(PatchEngine.HashFile(marker) == original, "read-only conflict changed the record");
+                    AssertVoices(f, catalog, language.Language);
+                }
+            }
+            finally { File.SetAttributes(path, FileAttributes.Normal); }
+            Assert(Voices(f, catalog, null), "voice removal did not resume");
+        }
+    }
+
+    private static void VoiceBlockedDirectory()
+    {
+        using (var f = new Fixture())
+        {
+            VoiceCatalog catalog = VoiceFixture();
+            string blocker = Path.Combine(f.Root, "CURRENTLANG", "VOICES");
+            Directory.CreateDirectory(Path.GetDirectoryName(blocker));
+            File.WriteAllText(blocker, "user file");
+            bool called = false;
+            Throws<IOException>(() => VoiceCompatibility.Configure(f.Root, catalog, catalog.Languages[0],
+                delegate { }, () => called = true, null));
+            Assert(!called && File.ReadAllText(blocker) == "user file", "blocked folder patched the base or lost data");
+            Assert(!File.Exists(Path.Combine(f.Root, VoiceCompatibility.Marker)), "blocked folder left a journal");
+        }
+    }
+
+    private static void VoiceLockedDuringRemoval()
+    {
+        foreach (FileShare sharing in new[] { FileShare.None, FileShare.Read })
+        using (var f = new Fixture())
+        {
+            VoiceCatalog catalog = VoiceFixture();
+            Voices(f, catalog, "spanish");
+            string path = VoicePath(f, catalog.Languages[0].Files[0]);
+            FileStream held = null;
+            try
+            {
+                Throws<IOException>(() => Voices(f, catalog, null, step => {
+                    if (step == 0) held = File.Open(path, FileMode.Open, FileAccess.Read, sharing);
+                }));
+                Assert(held != null, "did not reach the simulated sharing violation");
+            }
+            finally { if (held != null) held.Dispose(); }
+            Assert(File.Exists(path), "locked voice disappeared");
+            Assert(Voices(f, catalog, null) && !File.Exists(path), "lost a confirmed WAV after a temporary lock");
+            Assert(!File.Exists(Path.Combine(f.Root, VoiceCompatibility.Marker)), "record left after retry");
+        }
+    }
+
     private static void VoiceMissingAndModifiedPending()
     {
         using (var f = new Fixture())

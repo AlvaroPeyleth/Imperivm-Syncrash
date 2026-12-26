@@ -57,6 +57,14 @@ internal static partial class SyncrashTests
         Run("voice three-language lifecycle and idempotence", VoiceLifecycle);
         Run("voice collisions preserve foreign and edited files", VoiceForeign);
         Run("voice interruptions recover across language switches and removal", VoiceRecovery);
+        Run("voice recovery preserves identical files at unwritten destinations", VoiceUnwrittenFiles);
+        Run("voice recovery forgets removed and missing files", VoiceRetiredFiles);
+        Run("voice recovery accepts only the confirmed language per file", VoicePendingContent);
+        Run("voice late collisions cannot become owned", VoiceLateCollision);
+        Run("voice ambiguous or inconsistent progress is rejected before patching", VoiceBadProgress);
+        Run("voice read-only conflicts stop before patching", VoiceReadOnlyRemoval);
+        Run("voice install refuses a file blocking a directory before patching", VoiceBlockedDirectory);
+        Run("voice record survives read and delete locks during removal", VoiceLockedDuringRemoval);
         Run("voice missing files repair and changed pending files survive", VoiceMissingAndModifiedPending);
         Run("voice migration from private prototype", VoiceLegacyMigration);
         Run("voice invalid records and traversal refused", VoiceBadRecord);

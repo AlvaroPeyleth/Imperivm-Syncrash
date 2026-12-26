@@ -12,6 +12,8 @@ Voces cubre español, italiano e inglés con WAV sueltos extraídos de los PAK i
 
 ## Siguiente paso
 
+Antes de distribuir los [cambios en desarrollo](FUNCIONAMIENTO.md#cambios-en-desarrollo-desde-v109), comprobar en copias aisladas de Steam la detección en varias bibliotecas, la retirada y reinstalación de pantalla y el cambio de voces español → inglés → español tras una interrupción. Conservar los archivos de terceros y comprobar que el juego arranca. Las pruebas sintéticas no sustituyen esa validación.
+
 **Protección publicada el 09/10:** la [protección al retirar maldición](MALDICION_EXPERIMENTAL.md) forma parte del flujo normal de `1.0.8`, con actualización desde las bases admitidas y retirada individual exacta. El usuario decidió incluirla mientras se investiga el origen. Sigue pendiente caducidad real, muerte, guardado/carga y continuidad con dos clientes iguales. No corrige el origen del puntero inconsistente.
 
 La [v1.0.9](SALIDA_SALA_EXPERIMENTAL.md) reúne seis protecciones y conserva las casillas de pantalla y voces. Falta validar salida y reentrada real de sala, emparejamiento y continuidad multijugador. La hipótesis de inicialización online fallida sigue sin demostrar el origen del incidente. No incorpora conexión online automática ni recuperación de desync.

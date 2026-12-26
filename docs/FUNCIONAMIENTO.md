@@ -66,3 +66,13 @@ Se da prioridad a la carpeta del manifiesto de Imperivm. Si indica otro juego, f
 **Pantalla adaptable.** Antes de retirar la pantalla, Syncrash comprueba si el registro o alguno de sus componentes es de solo lectura. En ese caso se detiene antes de aplicar el parche base o de retirar el primer archivo. Al instalar, vuelve a comprobar los destinos después de aplicar el parche base y antes de registrar los componentes.
 
 Si un componente reaparece durante la retirada, Syncrash avisa y conserva el registro. Mantén el juego cerrado, comprueba qué ha restaurado el archivo y vuelve a aplicar con la casilla desmarcada. Si has modificado el archivo, guarda tu copia antes de reintentar. Estas comprobaciones no impiden que otros programas escriban después de la última revisión.
+
+### Recuperación de voces
+
+En v1.0.9 una interrupción puede dejar registradas rutas en las que Syncrash aún no escribió. Al retirar las voces, se podía borrar un WAV que alguien hubiera colocado allí después si coincidía con el catálogo. Se reprodujo en una instalación inicial en español y al pasar de español a inglés.
+
+El aplicador en desarrollo guarda en `.syncrash-voices/manifest.json` qué WAV ha confirmado, con una marca por entrada del catálogo. El registro pendiente v3 vincula cada marca al orden, la ruta y el contenido del catálogo. Se marca un archivo después de escribirlo y se retira la marca antes de borrarlo. Se verifica el contenido antes de recuperar una operación. Los archivos de solo lectura que habría que modificar y las carpetas bloqueadas por archivos se detectan antes del parche base.
+
+- Si otro proceso bloquea un WAV, ciérralo y vuelve a aplicar. Desmarca la casilla si quieres retirar las voces confirmadas. Se conservan las instalaciones terminadas de la versión anterior y se admite la migración del prototipo reconocido.
+- Si queda un **registro pendiente v2**, el aplicador se detiene. Ese formato solo enumera idiomas y no permite identificar qué archivos llegó a escribir. Conserva el registro y haz una copia de los WAV antes de revisar su procedencia. No elimines toda la carpeta de voces.
+- Si el proceso termina entre la escritura de un WAV y su confirmación, el archivo queda sin atribuir. Si impide reinstalar, guárdalo aparte y comprueba su origen. En una ruta que seguía confirmada no se puede distinguir una sustitución externa por bytes idénticos.
