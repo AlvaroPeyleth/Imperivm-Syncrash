@@ -1,5 +1,9 @@
 # Syncrash · Ficha de entrega
 
+## En comprobación · v1.0.11 · 27/12/2026
+
+El candidato `1.0.11.0` integra la [pantalla x86](../src/Screen/README.md#estabilidad-durante-el-juego) en el mismo EXE. Se mantienen los archivos de juego admitidos y el resultado de las seis protecciones con LAA. La [compilación de Windows](../.github/workflows/ci.yml) comprueba la actualización desde v1.0.10, la recuperación, la retirada y la reconstrucción desde las fuentes exportadas. Faltan la verificación del ejecutable completo, su publicación y las pruebas dentro del juego.
+
 ## Entrega actual · v1.0.10 · 26/12/2026
 
 **[Descargar Syncrash.exe](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/download/v1.0.10/Syncrash.exe)** · [Sumas y licencia](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/tag/v1.0.10) · [Código de la entrega](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/tree/v1.0.10)

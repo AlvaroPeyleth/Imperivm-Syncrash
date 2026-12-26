@@ -1,6 +1,6 @@
 # Fuentes de pantalla adaptable
 
-Los dos ZIP de [Sources](Sources) conservan las fuentes de pantalla del 26/09/2026, con los mismos bytes y hashes que las incrustadas en Syncrash v1.0.10. Incluyen código y comandos de compilación. Los cambios experimentales del 26 y 27/12 están en [Runtime](Runtime).
+Los dos ZIP de [Sources](Sources) conservan las fuentes de pantalla del 26/09/2026, con los mismos bytes y hashes que las incrustadas en Syncrash v1.0.10. Incluyen código y comandos de compilación. Los cambios para v1.0.11 del 26 y 27/12 están en [Runtime](Runtime).
 
 - `Sources/proxy-source.zip`: fuentes completas del proxy, geometría de pantalla,
   márgenes negros, pruebas y `build-proxy.cmd`. Crear una carpeta `build` junto
@@ -16,11 +16,11 @@ Los dos ZIP de [Sources](Sources) conservan las fuentes de pantalla del 26/09/20
 
 ## Estabilidad durante el juego
 
-**27/12/2026 · Variante gráfica experimental.** El aplicador [v1.0.10](../../docs/ENTREGA_ACTUAL.md) conserva sus bibliotecas y sus seis protecciones. Este trabajo se limita a la pantalla mientras se ejecuta el juego. No cambia `gbr.exe`, las partidas, la simulación ni la red. Falta validar el arranque y la continuidad dentro de Imperivm. Ningún cierre concreto de una partida se ha atribuido a estos fallos.
+**27/12/2026 · Pantalla integrada en Syncrash v1.0.11.** El usuario solo necesita [Syncrash.exe](../../docs/ENTREGA_ACTUAL.md). Las dos DLL mantienen los hashes comprobados en la prueba x86. Las [instrucciones de actualización](../../docs/FUNCIONAMIENTO.md#recuperación-de-pantalla) cubren la pantalla registrada por versiones anteriores. El cambio gráfico conserva `gbr.exe`, las partidas, la simulación y la red. Falta medir su efecto en partidas reales.
 
 ### Paquete de prueba x86
 
-**[Descargar el ZIP de prueba](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/download/pantalla-x86-2026.12.27-rc.1/Syncrash-pantalla-x86-rc1.zip)** · [Versión y suma de comprobación](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/tag/pantalla-x86-2026.12.27-rc.1) · [Código probado `b2803e6`](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/tree/b2803e6928580822a834b5bce8a0cd3f03dd6584/src/Screen)
+**[Histórico del ZIP de prueba](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/download/pantalla-x86-2026.12.27-rc.1/Syncrash-pantalla-x86-rc1.zip)** · [Versión y suma de comprobación](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/tag/pantalla-x86-2026.12.27-rc.1) · [Código probado `b2803e6`](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/tree/b2803e6928580822a834b5bce8a0cd3f03dd6584/src/Screen)
 
 | Archivo | SHA256 |
 | --- | --- |
@@ -28,11 +28,11 @@ Los dos ZIP de [Sources](Sources) conservan las fuentes de pantalla del 26/09/20
 | `bin/winmm.dll` | `a164cc059cb77321040eef626af9aeb2bf261c80d15bcd628497d36aab7ab34c` |
 | `bin/dxwnd.dll` | `e063b8701d96bdac00b95a7528f7c55d0ddee57ba44aef05f8ff1cadeab282d9` |
 
-El 27/12/2026, [Windows x86](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52024172049/job/160855182054) completó 115 parejas `BeginPaint` y `EndPaint` por perfil, 16 fallos simulados de Direct3D, 500 cambios de tamaño, 400 fotogramas GDI y 1.000 alternancias de foco simuladas. También se ensayaron la pérdida de foco, la minimización y la sustitución de la ventana durante la segunda pasada. La [segunda máquina](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52024172049/job/160855640101) verificó los 26 archivos del manifiesto y reconstruyó ambas DLL con idénticos hashes a partir de las fuentes del paquete. La [comprobación de las descargas públicas](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52024512533/job/160856277639) comparó el ZIP y su suma byte por byte sin iniciar sesión. La descarga principal sigue siendo v1.0.10.
+El 27/12/2026, [Windows x86](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52024172049/job/160855182054) completó 115 parejas `BeginPaint` y `EndPaint` por perfil, 16 fallos simulados de Direct3D, 500 cambios de tamaño, 400 fotogramas GDI y 1.000 alternancias de foco simuladas. También se ensayaron la pérdida de foco, la minimización y la sustitución de la ventana durante la segunda pasada. La [segunda máquina](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52024172049/job/160855640101) verificó los 26 archivos del manifiesto y reconstruyó ambas DLL con idénticos hashes a partir de las fuentes del paquete. La [comprobación de las descargas públicas](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52024512533/job/160856277639) comparó el ZIP y su suma byte por byte sin iniciar sesión.
 
-El [flujo de Windows](../../.github/workflows/ci.yml) genera `Syncrash-pantalla-x86`. El ZIP incluye `LEEME.txt`, los cuatro archivos de pantalla en `bin`, sus fuentes correspondientes y licencias en `fuentes` y el manifiesto `SHA256SUMS.txt`. No contiene el instalador, el juego, partidas ni registros de jugadores.
+El ZIP independiente se conserva para identificar las bibliotecas originales de la prueba. El [flujo actual de Windows](../../.github/workflows/ci.yml) prepara `Syncrash.exe`, la licencia y la suma de comprobación. El EXE incluye la pantalla, los dos perfiles y las fuentes nativas.
 
-**Solo para una copia aislada de Steam sin mods, con el juego cerrado y sin otra capa de pantalla instalada.** En esa copia, coloca los cuatro archivos de `bin` junto a `gbr.exe`. La prueba de márgenes puede escribir `syncrash-screen-trial.log` en la carpeta de ejecución. Si ya existe cualquiera de esos nombres, no lo sustituyas. No copies DLL a carpetas de Windows. Para terminar la prueba, cierra el juego y retira la copia de prueba. El aplicador v1.0.10 no gestiona estas bibliotecas experimentales.
+Si probaste el ZIP manualmente, mantén esa copia aislada de la instalación normal. Syncrash respeta los archivos sin registro. La prueba de márgenes puede escribir `syncrash-screen-trial.log` en la carpeta de ejecución. El juego y los registros de jugadores quedan fuera de la descarga.
 
 ### Arranque sin monitor disponible
 
@@ -56,18 +56,20 @@ Los [márgenes negros](Runtime/proxy/black_borders.cpp) se ocultan al minimizar 
 
 ### Compilar y comprobar la variante
 
-Usa Windows, PowerShell 7, Visual Studio 2022 con C++ x86, Windows SDK y 7-Zip. Desde la raíz del repositorio, elige una carpeta de salida nueva.
+Para generar el EXE completo en Windows necesitas PowerShell 7, .NET SDK 8.0.400, las referencias de .NET Framework 4.8, Visual Studio 2022 con C++ x86, Windows SDK y 7-Zip. Desde la raíz del repositorio usa directorios de salida nuevos.
 
 ```powershell
-./scripts/build-game-runtime.ps1 -OutputDirectory ./salida -Package
+./scripts/build-game-runtime.ps1 -OutputDirectory ./work/nativa -Package
+./src/Syncrash/build.ps1 -ScreenBundleDirectory ./work/nativa/package -OutputPath ./work/completa/Syncrash.exe
+./scripts/test-unified-release.ps1 -NativeDirectory ./work/nativa -OutputDirectory ./work/comprobacion
 ```
 
-El [script](../../scripts/build-game-runtime.ps1) verifica el SHA256 de [Syncrash v1.0.10](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/tag/v1.0.10) y extrae las fuentes de DxWnd, la licencia y el perfil sin ejecutar el aplicador. Comprueba el RAR y el `user32.cpp` de DxWnd antes de adaptar sus llamadas en la carpeta temporal. Las bibliotecas de Windows permanecen intactas. El [ensayo x86](../../scripts/test-game-runtime.ps1) compila las pruebas y el proxy. Si el entorno no admite Direct3D 9, la prueba del dispositivo lo indica con `SKIP`.
+El [script nativo](../../scripts/build-game-runtime.ps1) descarga [v1.0.10](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/tag/v1.0.10), comprueba su SHA256 y extrae las fuentes de DxWnd, los perfiles y la licencia sin ejecutar el aplicador. Las DLL anteriores se guardan aparte como datos para las pruebas de actualización. Las bibliotecas de Windows permanecen intactas. Si el entorno carece de Direct3D 9, el [ensayo](../../scripts/test-game-runtime.ps1) indica `SKIP` para el dispositivo real.
 
-Para recompilar las DLL sin descargar fuentes, entra en `fuentes` del ZIP y usa otra carpeta de salida nueva.
+Para recompilar las DLL sin conexión, exporta **Licencias y fuentes de pantalla** desde el EXE unificado o usa `--export-screen-sources <nuevo.zip>`. Extrae el ZIP y, desde su raíz, ejecuta el siguiente comando. La carpeta `salida/package` sirve de entrada a `-ScreenBundleDirectory` en una copia del repositorio de la misma versión.
 
 ```powershell
-./scripts/build-game-runtime.ps1 -OutputDirectory ./salida -UpstreamArchive ./src/Screen/Sources/dxwnd-2.06.15-source.rar
+./scripts/build-game-runtime.ps1 -OutputDirectory ./salida -UpstreamArchive ./src/Screen/Sources/dxwnd-2.06.15-source.rar -Package
 ```
 
 ### Evidencia de las pruebas en Windows

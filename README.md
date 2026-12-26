@@ -15,9 +15,9 @@
 
 Syncrash es un parche independiente para **Imperivm RTC: HD Edition — Great Battles of Rome**, pensado para la edición de Steam sin mods (**Steam vanilla**). El proyecto investiga los cierres y las desincronizaciones del juego.
 
-**[Syncrash v1.0.10](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/tag/v1.0.10) · Estabilidad y recuperación.** La ventana responde mientras busca el juego. El aplicador verifica el archivo temporal justo antes de sustituir `gbr.exe` y permite retomar la instalación de pantalla y voces tras una interrupción. [Consulta la versión distribuida y su hash](docs/ENTREGA_ACTUAL.md).
+**Syncrash v1.0.11 · En comprobación.** La nueva compilación de `Syncrash.exe` integra las mejoras de pantalla junto a las seis protecciones, la memoria ampliada y las voces. La [ficha de entrega](docs/ENTREGA_ACTUAL.md) identifica la descarga disponible.
 
-**Sigue siendo experimental.** Conserva las seis protecciones de v1.0.9. Si ya tenías las seis y la memoria ampliada, el ejecutable del juego queda igual. Esta actualización mejora el aplicador. No resuelve todos los cierres ni las desincronizaciones.
+**Sigue siendo experimental.** La pantalla adaptable puede recuperarse cuando falla Direct3D y conserva la imagen al cambiar de ventana. Si ya tenías las seis protecciones y la memoria ampliada, `gbr.exe` queda igual. Falta medir el efecto en partidas reales.
 
 La [recuperación de partidas tras un desync](docs/RECUPERACION_DESYNC.md) tiene una evaluación inicial de viabilidad; todavía no está implementada ni validada en multijugador.
 
@@ -79,7 +79,7 @@ El aplicador contiene las diferencias necesarias, **no el ejecutable completo de
 
 ## Pruebas de estabilidad
 
-**[Pantalla x86 · Prueba 1](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/tag/pantalla-x86-2026.12.27-rc.1)** es una descarga aparte para estudiar cierres y pérdidas de imagen al cambiar de ventana o al fallar Direct3D. Se ha probado en Windows con GDI y Direct3D 9. Falta validarla dentro de una partida. **Usa solo una copia aislada de Steam sin mods** y consulta las [instrucciones, pruebas y hashes](src/Screen/README.md#paquete-de-prueba-x86). No mezcles el ZIP con una instalación gestionada por Syncrash v1.0.10.
+La [pantalla de v1.0.11](src/Screen/README.md#estabilidad-durante-el-juego) integra las DLL que superaron las pruebas de pérdida de dispositivo, repintado y cambios de ventana. El ZIP de la prueba independiente se conserva como histórico. Si copiaste sus archivos manualmente, mantén esa copia de prueba aparte. Syncrash respeta los archivos sin registro de instalación.
 
 Con el juego cerrado, puedes [comprobar las protecciones instaladas](docs/FUNCIONAMIENTO.md#comprobar-las-protecciones) sin cambiar archivos. El diagnóstico distingue las tres comprobaciones de objetos, la retirada de maldición, la salida de sala y la cancelación del emparejamiento.
 
@@ -130,6 +130,6 @@ En Windows, con **PowerShell 7.6.5 (`pwsh`)**, .NET SDK `8.0.400` y referencias 
 & ./scripts/compare-builds.ps1 -OutputDirectory ./work/mi-comparacion
 ```
 
-Los comandos generan una compilación de desarrollo con las seis protecciones y voces, sin pantalla. Para el EXE completo, añade `-ScreenBundleDirectory <bundle revisado>` a cada comando. El proceso comprueba por hash los componentes, perfiles y fuentes antes de incrustarlos. No descarga dependencias ni sobrescribe un EXE existente. Consulta la [ficha de entrega](docs/ENTREGA_ACTUAL.md) para verificar la descarga.
+Los comandos anteriores generan una compilación de desarrollo sin pantalla. Para el EXE completo, sigue la [compilación con pantalla](src/Screen/README.md#compilar-y-comprobar-la-variante). El proceso valida los componentes, los perfiles y las fuentes antes de incrustarlos. Consulta la [ficha de entrega](docs/ENTREGA_ACTUAL.md) para verificar la descarga.
 
 [Funcionamiento](docs/FUNCIONAMIENTO.md) · [Transparencia](docs/TRANSPARENCIA.md) · [Cambios](CHANGELOG.md) · [Hoja de ruta](docs/ROADMAP.md) · [Plan de pruebas](docs/PLAN_DE_EJECUCION.md)

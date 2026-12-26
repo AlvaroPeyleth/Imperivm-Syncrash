@@ -1,4 +1,4 @@
-﻿param([string]$OutputDirectory = (Join-Path ([IO.Path]::GetTempPath()) ('syncrash-tests-' + [guid]::NewGuid().ToString('N'))), [string]$ScreenBundleDirectory)
+﻿param([string]$OutputDirectory = (Join-Path ([IO.Path]::GetTempPath()) ('syncrash-tests-' + [guid]::NewGuid().ToString('N'))), [string]$ScreenBundleDirectory, [string]$PreviousScreenDirectory)
 $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $source = Join-Path $root 'src/Syncrash'
@@ -39,8 +39,9 @@ $guardResources = @(
     ("/resource:$(Join-Path $source 'voice-map.json'),Syncrash.Voices") `
     /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Runtime.Serialization.dll `
     $guardResources $sources (Join-Path $PSScriptRoot 'SyncrashTests.cs') (Join-Path $PSScriptRoot 'GuardRecipeTests.cs') `
-    (Join-Path $PSScriptRoot 'ScreenCompatibilityTests.cs') (Join-Path $PSScriptRoot 'VoiceCompatibilityTests.cs')
+    (Join-Path $PSScriptRoot 'ScreenCompatibilityTests.cs') (Join-Path $PSScriptRoot 'ScreenUpgradeTests.cs') (Join-Path $PSScriptRoot 'VoiceCompatibilityTests.cs')
 if ($LASTEXITCODE -ne 0) { throw 'No se pudo compilar el arnés de pruebas.' }
-& $tests $app
+if ($PreviousScreenDirectory) { & $tests $app $PreviousScreenDirectory }
+else { & $tests $app }
 if ($LASTEXITCODE -ne 0) { throw "Pruebas fallidas: $LASTEXITCODE" }
 Write-Output "Artefactos de prueba: $output"

@@ -6,13 +6,13 @@ Empezamos por **Steam sin mods**, con los archivos identificados por sus hashes.
 
 ## Alcance actual
 
-La [v1.0.10](ENTREGA_ACTUAL.md) reúne protección de cierres, LAA, pantalla adaptable con suavizado y voces opcionales en tres idiomas. **Sigue siendo experimental.** Las dos opciones están marcadas por defecto y son desactivables. El juego se abre normalmente, también desde `gbr.exe`.
+La [v1.0.11](ENTREGA_ACTUAL.md) reúne protección de cierres, LAA, pantalla adaptable con suavizado y voces opcionales en tres idiomas. **Sigue siendo experimental.** Las dos opciones están marcadas por defecto y son desactivables. El juego se abre normalmente, también desde `gbr.exe`.
 
 La [guía del aplicador](FUNCIONAMIENTO.md#estabilidad-del-aplicador) explica cómo comprobar las seis protecciones y retomar una instalación interrumpida. Las partidas de 1.0.4 conservan su propio alcance. No se exigen análisis antivirus periódicos.
 
 ## Siguientes pasos de Steam
 
-Validar la [prueba de pantalla x86](../src/Screen/README.md#paquete-de-prueba-x86) durante partidas reales en varios equipos. Se ha comprobado la recuperación gráfica en Windows y se han reproducido ambas DLL desde sus fuentes. Queda medir el efecto en los cierres de Imperivm. Se mantienen las seis protecciones de partida y de menús de v1.0.10.
+Validar la [pantalla integrada en v1.0.11](../src/Screen/README.md#estabilidad-durante-el-juego) durante partidas reales en varios equipos. Se ha comprobado la recuperación gráfica en Windows y se han reproducido ambas DLL desde sus fuentes. Queda medir el efecto en los cierres de Imperivm. Se mantienen las seis protecciones de partida y de menús de v1.0.10.
 
 La [protección de maldición del 09/10](MALDICION_EXPERIMENTAL.md) está integrada por defecto en el parche publicado `1.0.8`, por decisión del usuario. Se conserva su retirada individual. Queda comprobar continuidad en partida y multijugador. Community v12 exacto solo admite las órdenes individuales de maldición y las protecciones online, sin habilitar las opciones normales del mod.
 

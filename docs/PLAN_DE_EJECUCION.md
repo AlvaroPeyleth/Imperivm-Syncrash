@@ -1,8 +1,8 @@
 # Syncrash: estado y próximos pasos
 
-**v1.0.10 · 26/12/2026.** La [versión experimental](ENTREGA_ACTUAL.md) está pensada para **Steam sin mods**. Community v12 exacto solo admite las órdenes individuales de maldición y protecciones online. Su soporte general sigue pendiente.
+**v1.0.11 · 27/12/2026.** La [versión experimental](ENTREGA_ACTUAL.md) está pensada para **Steam sin mods**. Community v12 exacto solo admite las órdenes individuales de maldición y protecciones online. Su soporte general sigue pendiente.
 
-## Alcance de 1.0.10.0
+## Alcance de 1.0.11.0
 
 Un único EXE con protección de cierres y LAA. Pantalla adaptable con suavizado y reparación de voces son opciones independientes, marcadas por defecto y desactivables. El juego se abre normalmente, también desde `gbr.exe`. Consulta los hashes y el estado de publicación en la [ficha de entrega](ENTREGA_ACTUAL.md), y el alcance y mantenimiento en la [ficha técnica](SALIDA_SALA_EXPERIMENTAL.md).
 
@@ -10,7 +10,7 @@ Voces cubre español, italiano e inglés con WAV sueltos extraídos de los PAK i
 
 ## Siguiente paso
 
-Probar [Pantalla x86 · Prueba 1](../src/Screen/README.md#paquete-de-prueba-x86) en una copia aislada de Steam sin mods. Comparar la misma escena con la pantalla original y con el paquete. Registrar por separado cierres, pérdida de imagen y errores de sincronización. Comprobar el arranque en el menú con y sin detección de monitor, la entrada y salida de partida, el guardado y la recarga. Mantener la resolución interna admitida de 1920×1080. Durante la partida, alternar Alt+Tab, minimización y restauración. Comprobar el retorno del suavizado después de perder el dispositivo y que la salida por GDI conserva la imagen.
+Probar la [pantalla integrada en v1.0.11](../src/Screen/README.md#estabilidad-durante-el-juego) al instalar desde cero y al actualizar desde v1.0.10 en Steam sin mods. Comparar la misma escena con la pantalla original y con el paquete. Registrar por separado cierres, pérdida de imagen y errores de sincronización. Comprobar el arranque en el menú con y sin detección de monitor, la entrada y salida de partida, el guardado y la recarga. Mantener la resolución interna admitida de 1920×1080. Durante la partida, alternar Alt+Tab, minimización y restauración. Comprobar el retorno del suavizado después de perder el dispositivo y que la salida por GDI conserva la imagen.
 
 Verificar el arranque en Steam sin mods después de aplicar o retirar las opciones y cambiar de idioma. La [ficha de entrega](ENTREGA_ACTUAL.md) separa las pruebas ya realizadas sobre copias de las que requieren abrir el juego. En caso de interrupción, seguir las indicaciones de [pantalla](FUNCIONAMIENTO.md#recuperación-de-pantalla) y [voces](FUNCIONAMIENTO.md#recuperación-de-voces) antes de jugar.
 

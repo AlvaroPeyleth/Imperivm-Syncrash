@@ -21,12 +21,7 @@ $expectedVersion = $versionMatches[0].Groups[1].Value
 if ($version -ne $expectedVersion) { throw "Versión de candidato inesperada: $version; se esperaba $expectedVersion." }
 if (-not $ScreenBundleDirectory) { throw 'Indica ScreenBundleDirectory con los componentes y fuentes revisados para reproducir el EXE completo.' }
 $ScreenBundleDirectory = [IO.Path]::GetFullPath($ScreenBundleDirectory)
-$screenFiles = @()
-foreach ($name in @('Syncrash-screen-LICENSE.txt','dxwnd.dxw','dxwnd-smooth.dxw','dxwnd.dll','winmm.dll','PROVENANCE.txt','Sources/dxwnd-2.06.15-source.rar','Sources/proxy-source.zip','Sources/syncrash-dxwnd-changes.zip')) {
-    $path = Join-Path $ScreenBundleDirectory $name
-    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Falta el componente o fuente: $name" }
-    $screenFiles += [pscustomobject]@{ file=$name; sha256=(Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant(); bytes=(Get-Item -LiteralPath $path).Length }
-}
+$screenFiles = @(& (Join-Path $root 'src/Syncrash/screen-resources.ps1') -BundleDirectory $ScreenBundleDirectory -ListInputs)
 # build.ps1 checks the bundle hashes and includes the corresponding sources.
 $exeInfo = [ordered]@{
     file = [IO.Path]::GetFileName($exe)

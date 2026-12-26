@@ -1,6 +1,6 @@
 # Cómo funciona el parche
 
-**v1.0.10 · 26/12/2026.** El aplicador mejora la recuperación tras interrupciones y conserva los seis puntos protegidos del juego. [Estado, hashes y comprobaciones](ENTREGA_ACTUAL.md).
+**v1.0.11 · 27/12/2026.** La pantalla adaptable se actualiza al aplicar con su casilla marcada. Se conservan las seis protecciones del juego. [Estado, hashes y comprobaciones](ENTREGA_ACTUAL.md).
 
 ## La protección de cierres
 
@@ -80,6 +80,10 @@ Antes de sustituir `gbr.exe`, el aplicador comprueba de nuevo los hashes del arc
 Se da prioridad a la carpeta del manifiesto de Imperivm. Si indica otro juego, falta el ejecutable o el nombre no es válido, se prueba la carpeta habitual. La detección automática omite los enlaces en `common`, la carpeta del juego y `gbr.exe`. Si no encuentra tu instalación, usa **Elegir…**. Encontrar una ruta no demuestra que la edición sea compatible. Al aplicar se siguen comprobando los mismos archivos y hashes.
 
 ### Recuperación de pantalla
+
+**Desde v1.0.10 o una pantalla anterior reconocida**, cierra Imperivm, deja marcada **Añadir pantalla adaptable** y pulsa **Aplicar parche**. Se validan los archivos registrados, se conservan los idénticos y se cambia el registro tras retirar los componentes antiguos que necesitan sustitución. Si la actualización se interrumpe, vuelve a aplicar. Para retirarla, desmarca la casilla y aplica.
+
+`--check-screen` distingue la pantalla anterior actualizable de la actual completa. Devuelve 3 solo si la pantalla actual y el parche del juego están completos. Los archivos copiados manualmente desde la prueba x86 carecen de registro y se conservan. Usa tu instalación de Steam sin mods, separada de esa copia de prueba. [Detalles de la capa gráfica](../src/Screen/README.md#estabilidad-durante-el-juego).
 
 Syncrash activa `winmm.dll` al final y la retira primero. Si está registrada y falta `dxwnd.dll` o su perfil, `--check-screen` avisa. Mantén cerrado el juego. Al reparar, Syncrash desactiva el cargador mientras repone sus dependencias. También puedes desmarcar la pantalla y aplicar para retirarla.
 

@@ -29,15 +29,21 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.400
       - name: Windows x86 game runtime
         shell: pwsh
         run: ./scripts/build-game-runtime.ps1 -OutputDirectory (Join-Path $env:RUNNER_TEMP 'syncrash-game') -Package
-      - name: Publish isolated game graphics test kit
+      - name: Test upgrades and package the unified executable
+        shell: pwsh
+        run: ./scripts/test-unified-release.ps1 -NativeDirectory (Join-Path $env:RUNNER_TEMP 'syncrash-game') -OutputDirectory (Join-Path $env:RUNNER_TEMP 'syncrash-unified')
+      - name: Upload the checked EXE, license and checksum
         if: github.event_name == 'push'
         uses: actions/upload-artifact@v7
         with:
-          name: Syncrash-pantalla-x86
-          path: ${{ runner.temp }}/syncrash-game/package
+          name: Syncrash-Windows
+          path: ${{ runner.temp }}/syncrash-unified/public
           if-no-files-found: error
           retention-days: 90
 
@@ -46,35 +52,17 @@ jobs:
     needs: game-runtime
     runs-on: windows-2022
     timeout-minutes: 15
-    permissions: {}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.400
       - uses: actions/download-artifact@v8
         with:
-          name: Syncrash-pantalla-x86
+          name: Syncrash-Windows
           path: ${{ runner.temp }}/delivered
-      - name: Verify the archive and rebuild only from its sources
+      - name: Rebuild the EXE using the screen sources exported by the downloaded EXE
         shell: pwsh
-        run: |
-          $kit = Join-Path $env:RUNNER_TEMP 'delivered'
-          $manifest = Get-Content -LiteralPath (Join-Path $kit 'SHA256SUMS.txt')
-          $actual = @(Get-ChildItem -LiteralPath $kit -File -Recurse)
-          if ($actual.Count -ne $manifest.Count + 1) { throw 'Unexpected file count' }
-          $seen = @{}
-          foreach ($row in $manifest) {
-            if ($row -cnotmatch '^([0-9a-f]{64})  ([a-zA-Z0-9_./-]+)$') { throw 'Invalid checksum' }
-            $name = $Matches[2]
-            $sum = $Matches[1]
-            if ($name.StartsWith('/') -or $name.Contains('..') -or $seen.ContainsKey($name)) { throw 'Invalid entry' }
-            $seen[$name] = $true
-            if ((Get-FileHash -LiteralPath (Join-Path $kit $name)).Hash -ne $sum) { throw "File mismatch $name" }
-          }
-          Write-Host "PASS validated $($manifest.Count) downloaded files"
-          $src = Join-Path $kit 'fuentes'
-          $out = Join-Path $env:RUNNER_TEMP 'rebuilt'
-          & (Join-Path $src 'scripts/build-game-runtime.ps1') -OutputDirectory $out -UpstreamArchive (Join-Path $src 'src/Screen/Sources/dxwnd-2.06.15-source.rar')
-          foreach ($file in 'winmm.dll','dxwnd.dll') {
-            $shipped = (Get-FileHash -LiteralPath (Join-Path $kit "bin/$file")).Hash
-            $rebuilt = (Get-FileHash -LiteralPath (Join-Path $out "bin/$file")).Hash
-            if ($shipped -ne $rebuilt) { throw "Rebuild mismatch for $file" }
-            Write-Host "PASS identical $file $rebuilt"
-          }
+        run: ./scripts/test-unified-release.ps1 -DownloadDirectory (Join-Path $env:RUNNER_TEMP 'delivered') -OutputDirectory (Join-Path $env:RUNNER_TEMP 'verification')
