@@ -1,10 +1,6 @@
 # Fuentes de pantalla adaptable
 
-Código nativo probado el 26/09/2026 y conservado con el aplicador
-del 27/09. Los ZIP contienen únicamente fuentes de texto y comandos de
-compilación; no incluyen DLL, ejecutables del juego, partidas ni registros.
-Se conservan como archivos fuente para mantener los mismos bytes y hashes que
-las fuentes incrustadas y verificadas en el EXE.
+Los dos ZIP de [Sources](Sources) conservan las fuentes de pantalla del 26/09/2026, con los mismos bytes y hashes que las incrustadas en Syncrash v1.0.10. Incluyen código y comandos de compilación. Los cambios experimentales del 26 y 27/12 están en [Runtime](Runtime).
 
 - `Sources/proxy-source.zip`: fuentes completas del proxy, geometría de pantalla,
   márgenes negros, pruebas y `build-proxy.cmd`. Crear una carpeta `build` junto
@@ -20,55 +16,55 @@ las fuentes incrustadas y verificadas en el EXE.
 
 ## Estabilidad durante el juego
 
-**27/12/2026 · Código experimental en evaluación.** La descarga v1.0.10 conserva sus componentes y hashes originales. Los archivos de [Runtime](Runtime) se superponen a las fuentes de los ZIP para construir la variante de prueba. Se mantiene la licencia [GPL de DxWnd](LICENSE). No se cambia `gbr.exe`, el instalador, las partidas ni los recursos de Imperivm.
-
-### Arranque sin monitor disponible
-
-En el proxy de v1.0.10, si fallaba la detección del monitor, la escala DPI o la geometría, `InitDxWnd` terminaba el juego con `ExitProcess(ERROR_NOT_SUPPORTED)`. La [variante de prueba](Runtime/proxy/init.cpp) devuelve el control al juego sin activar la pantalla adaptable. En ese caso el propio juego vuelve a gestionar su modo de pantalla. Una ruta truncada, una biblioteca opcional ausente o una inicialización incompleta tampoco deben dejar activa parte de la capa gráfica.
-
-[El ensayo de arranque](Runtime/tests/startup.cpp) utiliza el perfil real con servicios gráficos simulados. Comprueba el retorno tras el fallo del monitor, las rutas límite, una biblioteca incompleta y la entrada y salida correctas con el perfil normal. [El script de Windows x86](../../scripts/test-game-runtime.ps1) prepara las fuentes en una carpeta nueva, ejecuta los ensayos y compila el componente con Visual C++ 2022. No inicia Imperivm. La prueba real de arranque sigue pendiente. El [primer ensayo alojado](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52000921786) comprobó la salida sin monitor y compiló el proxy. La siguiente variante aplaza el cambio de DPI hasta validar tanto la pantalla como el componente opcional.
-
-### Pérdida de la imagen durante la partida
-
-El [presentador](Runtime/dxwnd/syncrash_presenter.h) desvincula las referencias antes de liberarlas. Si Direct3D envía otro mensaje durante esa liberación, el segundo reinicio no puede volver a liberar los mismos recursos. La [capa de dibujo](Runtime/dxwnd/emulateddc.cpp) mantiene el contexto de dibujo válido desde la primera adquisición hasta la última devolución, incluso en llamadas anidadas. Si llega una petición de reinicio en ese intervalo o desde otro hilo, no bloquea la ventana y aplaza la limpieza. Un hilo auxiliar que dibuje primero puede usar GDI sin quedarse con la superficie del hilo de la ventana. El perfil clásico libera su mapa de bits y su contexto por separado.
-
-El 27/12 se amplió la protección al intervalo completo entre obtener el contexto y devolverlo. Si otro hilo solicitaba un reinicio justo al terminar el dibujo, la devolución podía quedar sin contabilizar y bloquear los fotogramas posteriores. El hilo que dibuja conserva la propiedad hasta la última devolución. Los otros hilos pueden pedir un reinicio sin esperar. La devolución se reconoce también si cambia el modo gráfico o la ventana asociada al escritorio.
-
-Solo la ventana principal puede usar la imagen persistente. Las ventanas secundarias conservan sus propios contextos de Windows. Si el reinicio llega en pleno dibujo, se reutilizan los píxeles para el siguiente repintado parcial siempre que se mantengan la ventana y el tamaño de origen. El ensayo comprueba las devoluciones simultáneas con y sin reinicio, un cambio de modo y una ventana secundaria en el mismo hilo y en otro.
-
-Al perder el dispositivo o fallar una transferencia, se descarta el estado gráfico fallido, se intenta presentar la imagen original por GDI y se espera un segundo antes de volver a probar la GPU. Se mantienen los píxeles internos y las opciones de la partida. El mismo límite de reintentos se aplica si el propio controlador pide reiniciar durante la creación. Se conserva el resultado real de la copia por GDI, se comprueba el espacio de cada fila antes de copiar y se libera cada bloqueo adquirido.
-
-[El ensayo de fotogramas](Runtime/tests/frames.cpp) compara la misma secuencia de liberación con las fuentes de v1.0.10 y con el código en desarrollo. Utiliza mapas de bits GDI reales y dobles de Direct3D con fallos controlados. [La ejecución del 26/12](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52001609372) reprodujo dos liberaciones de la misma textura y del dispositivo en la versión anterior frente a una por recurso con el cambio. Pasaron 16 fallos simulados, 500 cambios de tamaño y 400 fotogramas GDI. No se ha atribuido a este mecanismo un cierre de partida concreto.
-
-Si durante un reinicio o desde otro hilo llega un segundo `GetDC`, la superficie del primer dibujo puede seguir ocupada. La variante pide a Windows un contexto de la propia ventana. Registra hasta ocho préstamos de reserva por hilo y devuelve cada uno a su ventana original, incluso si cambia el modo gráfico. Si falta la ventana o Windows tampoco puede entregar un contexto, la llamada falla sin dibujar en el escritorio. El [ensayo de ventanas](Runtime/tests/windows.cpp) comprueba el dibujo anterior y la recuperación tras el cambio. Este caso se añadió después de la [prueba de foco](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52022886533), que reprodujo cuatro márgenes visibles al perder el foco con el código original y superó 1.000 alternancias simuladas con la corrección.
-
-### Pérdida de foco y cierre
-
-Los [márgenes negros](Runtime/proxy/black_borders.cpp) se ocultan al minimizar o al pasar a otra ventana. Durante una notificación de Windows puede llegar [otro evento](https://learn.microsoft.com/en-us/windows/win32/winauto/guarding-against-reentrancy-in-hook-functions) antes de terminar el primero. La variante agrupa esos avisos y vuelve a comprobar el estado una vez. Si se destruye la ventana de juego o cambia su propietario, cierra los márgenes y finaliza el hilo auxiliar. [La prueba de foco](Runtime/tests/focus.cpp) simula estos avisos, incluidos la pérdida de foco y el cierre en mitad de la colocación de un margen.
-
-### Compilar y comprobar la variante
-
-En Windows con PowerShell 7, Visual Studio 2022 para C++ x86, Windows SDK y 7-Zip, ejecutar `./scripts/build-game-runtime.ps1 -OutputDirectory <directorio-nuevo>`. Para trabajar sin red se puede añadir `-UpstreamArchive <ruta-al-rar>`. Por defecto, el [script de compilación](../../scripts/build-game-runtime.ps1) verifica el SHA256 de [Syncrash v1.0.10](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/tag/v1.0.10) y extrae las fuentes de DxWnd, su licencia y el perfil con suavizado de los recursos, sin ejecutar el aplicador. Comprueba el hash del RAR en ambos casos.
-
-La prueba del SDK intenta crear una ventana oculta y un dispositivo Direct3D 9. Cuando el entorno carece de ese dispositivo se indica `SKIP`. El script compila `bin/winmm.dll` y `bin/dxwnd.dll` por separado de las pruebas, y comprueba su arquitectura y las funciones requeridas. La [primera compilación completa](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52002285304) pasó las pruebas con Direct3D 9 de Windows, incluidos color, interpolación, estado de coma flotante y seis recreaciones, y verificó las 180 funciones multimedia con nombre y las cinco funciones usadas de DxWnd.
-
-La [prueba de duración del contexto](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52002929529) registró una llamada exitosa a `DeleteDC` antes de devolver el contexto en el código original. La variante lo mantuvo válido durante el dibujo, incluso con dos adquisiciones y un cambio de ventana. Un hilo auxiliar pudo entregar el primer fotograma y ceder el siguiente al principal. El modo clásico acumuló 64 objetos GDI en 32 reinicios con las fuentes originales. La variante volvió al valor inicial tras 500. Los dos perfiles distribuidos usan la superficie persistente, de modo que la cifra del modo clásico no describe una partida normal.
-
-[El ensayo de integración](Runtime/tests/windows.cpp) usa dos ventanas ocultas de Windows por perfil y un mensaje de prueba para solicitar el reinicio durante el dibujo. En la [prueba del 26/12](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52003211884) se completaron 16 reinicios y 32 fotogramas por perfil con GDI y Direct3D 9 de Windows. La prueba de partida sigue pendiente.
-
-### Repintado de ventanas
-
-Los dos perfiles usan `GDIEMULATEDC`. En DxWnd 2.06.15, la ruta de pantalla completa intentaba borrar el contexto de `BeginPaint` y terminaba la operación sin entregárselo a [EndPaint](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-endpaint). El [cambio de repintado](Runtime/dxwnd/syncrash_paint.h) conserva los datos originales de Windows en el hilo que los recibió. Devuelve cada contexto incluso si cambia el modo de pantalla o falla la presentación. Si no puede prestar una superficie, deja el contexto original al juego. La compilación comprueba el SHA256 de `user32.cpp` antes de adaptar sus llamadas en la carpeta temporal.
-
-El [ensayo de repintado](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52003648687) completó 112 parejas de `BeginPaint` y `EndPaint` por perfil, con anidamiento de hasta diez niveles y un reinicio durante el dibujo. Comprobó la estructura completa entregada a Windows en cada llamada. No se modifican las bibliotecas de Windows.
+**27/12/2026 · Variante gráfica experimental.** El aplicador [v1.0.10](../../docs/ENTREGA_ACTUAL.md) conserva sus bibliotecas y sus seis protecciones. Este trabajo se limita a la pantalla mientras se ejecuta el juego. No cambia `gbr.exe`, las partidas, la simulación ni la red. Falta validar el arranque y la continuidad dentro de Imperivm. Ningún cierre concreto de una partida se ha atribuido a estos fallos.
 
 ### Paquete de prueba x86
 
-La opción `-Package` crea `package` en la carpeta de salida. El [flujo de Windows](../../.github/workflows/ci.yml) prepara `Syncrash-pantalla-x86` en GitHub Actions. Incluye las dos DLL, el perfil con suavizado, las fuentes correspondientes con sus licencias, las pruebas y `SHA256SUMS.txt`. Una segunda máquina descarga el paquete, verifica el manifiesto y vuelve a compilar las DLL solo con sus fuentes para comparar los hashes.
+El [flujo de Windows](../../.github/workflows/ci.yml) genera `Syncrash-pantalla-x86`. El ZIP incluye `LEEME.txt`, los cuatro archivos de pantalla en `bin`, sus fuentes correspondientes y licencias en `fuentes` y el manifiesto `SHA256SUMS.txt`. No contiene el instalador, el juego, partidas ni registros de jugadores.
 
-El [primer intento de empaquetado](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52003913877) se detuvo porque el perfil de Git no conservaba los mismos bytes que la versión publicada. Desde el 27/12 se extraen el perfil y la licencia originales sin ejecutar el aplicador. Se comprueban ambos hashes y las opciones del perfil frente a las usadas en los ensayos. La [primera generación del ZIP](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52021971926/job/160848189143) confirmó que las opciones coincidían. La [segunda máquina](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52021971926/job/160848682252) verificó sus 24 archivos y reprodujo ambas DLL byte por byte usando el contenido de `fuentes`. La [prueba de concurrencia del 27/12](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52022428994) repitió la reconstrucción en otra máquina y completó 115 repintados por perfil, incluidos los cambios de modo y la intervención simultánea de otro hilo.
+**Solo para una copia aislada de Steam sin mods, con el juego cerrado y sin otra capa de pantalla instalada.** En esa copia, los cuatro archivos de `bin` van juntos al lado de `gbr.exe`. Si ya existe cualquiera de esos nombres, no lo sustituyas. No copies DLL a carpetas de Windows. Para terminar la prueba, cierra el juego y retira la copia de prueba. El aplicador v1.0.10 no gestiona estas bibliotecas experimentales.
 
-**Variante para una copia aislada de prueba de Steam sin mods.** No sobrescribir una instalación existente. El aplicador v1.0.10 solo acepta los hashes publicados de su versión y no gestiona estas bibliotecas experimentales. El paquete no contiene el juego, el aplicador, partidas ni registros.
+### Arranque sin monitor disponible
+
+El proxy original llamaba a `ExitProcess` si fallaba la detección del monitor, la escala DPI o la geometría. La [variante](Runtime/proxy/init.cpp) deja que Imperivm gestione su modo de pantalla. Se comprueba el monitor y la biblioteca antes de cambiar la escala del proceso. El [ensayo de arranque](Runtime/tests/startup.cpp) utiliza el perfil real con servicios gráficos simulados y comprueba también rutas largas, bibliotecas incompletas y llamadas repetidas al cierre.
+
+### Pérdida de la imagen durante la partida
+
+El [presentador](Runtime/dxwnd/syncrash_presenter.h) separa las referencias antes de liberar la textura y el dispositivo para que una notificación anidada no vuelva a liberarlos. Si falla Direct3D, intenta dibujar por GDI y espera un segundo antes de recrear el dispositivo. Comprueba los bytes disponibles en cada fila y libera los bloqueos aunque falle la transferencia.
+
+La [capa de dibujo](Runtime/dxwnd/emulateddc.cpp) conserva el contexto mientras el juego lo usa. Si se pide un reinicio en ese intervalo, la limpieza se aplaza y el resto de hilos no se bloquea. Después de un reinicio durante el dibujo, la [imagen retenida](Runtime/dxwnd/syncrash_surface.h) sigue disponible para actualizar solo parte del siguiente fotograma si se mantienen la ventana principal y el tamaño de origen. Una ventana secundaria no reemplaza esa imagen. El modo clásico libera por separado el mapa de bits y el contexto.
+
+### Repintado de ventanas
+
+En pantalla completa con `GDIEMULATEDC`, DxWnd 2.06.15 intentaba borrar el contexto de `BeginPaint` y omitía devolverlo a [EndPaint](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-endpaint). El [cambio](Runtime/dxwnd/syncrash_paint.h) conserva la estructura original de Windows en el hilo que la recibió. Si no se puede prestar una superficie, se mantiene el contexto de Windows. La devolución se reconoce incluso al cambiar de modo o de ventana durante la operación.
+
+Cuando otro `GetDC` coincide con un reinicio o un dibujo en curso en otro hilo, se intenta obtener un contexto de la propia ventana. Se registran hasta ocho préstamos de reserva por hilo. Cada uno se [devuelve desde ese hilo](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-releasedc) a su ventana original. Si falta la ventana o Windows tampoco proporciona un contexto, la llamada falla sin dibujar en el escritorio.
+
+### Pérdida de foco y cierre
+
+Los [márgenes negros](Runtime/proxy/black_borders.cpp) se ocultan al minimizar o al pasar a otra ventana. Durante una notificación puede llegar [otro evento](https://learn.microsoft.com/en-us/windows/win32/winauto/guarding-against-reentrancy-in-hook-functions). La actualización agrupa los avisos en dos pasadas como máximo. Si llega otro aviso durante la segunda, se comprueba la visibilidad sin volver a colocar márgenes. Si se destruye la ventana de juego o cambia su proceso o hilo, el auxiliar retira los márgenes y termina. La [prueba de foco](Runtime/tests/focus.cpp) incluye sucesos anidados en ambas pasadas y el cierre en plena colocación.
+
+### Compilar y comprobar la variante
+
+Usa Windows, PowerShell 7, Visual Studio 2022 con C++ x86, Windows SDK y 7-Zip. Desde la raíz del repositorio, elige una carpeta de salida nueva.
+
+```powershell
+./scripts/build-game-runtime.ps1 -OutputDirectory ./salida -Package
+```
+
+El [script](../../scripts/build-game-runtime.ps1) verifica el SHA256 de [Syncrash v1.0.10](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/tag/v1.0.10) y extrae las fuentes de DxWnd, la licencia y el perfil sin ejecutar el aplicador. Comprueba el RAR y el `user32.cpp` de DxWnd antes de adaptar sus llamadas en la carpeta temporal. Las bibliotecas de Windows permanecen intactas. El [ensayo x86](../../scripts/test-game-runtime.ps1) compila las pruebas y el proxy. Si el entorno no admite Direct3D 9, la prueba del dispositivo lo indica con `SKIP`.
+
+Para recompilar las DLL sin descargar fuentes, entra en `fuentes` del ZIP y usa otra carpeta de salida nueva.
+
+```powershell
+./scripts/build-game-runtime.ps1 -OutputDirectory ./salida -UpstreamArchive ./src/Screen/Sources/dxwnd-2.06.15-source.rar
+```
+
+### Evidencia de las pruebas en Windows
+
+- **26/12/2026.** El [ensayo de arranque](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52000921786) comprobó que el control volvía al juego tras un fallo simulado de monitor. Los [ensayos de fotogramas](Runtime/tests/frames.cpp) reprodujeron [dos liberaciones de una misma textura y dispositivo simulados](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52001609372) y [la eliminación anticipada del contexto de dibujo](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52002929529). El modo clásico acumuló 64 objetos GDI en 32 reinicios originales. Con la corrección volvió al valor inicial tras 500. Los perfiles distribuidos usan la superficie persistente.
+- **26/12/2026.** La [primera compilación completa](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52002285304) comprobó 180 funciones multimedia y cinco de DxWnd. Las pruebas de Direct3D 9 comprobaron color, interpolación, coma flotante y seis recreaciones. La [integración con ventanas ocultas](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52003211884) cubrió 16 reinicios y 32 fotogramas por perfil. El [primer ensayo de repintado](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52003648687) completó 112 parejas de llamadas por perfil.
+- **27/12/2026.** El [primer empaquetado](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52003913877) se detuvo porque los saltos de línea del perfil de Git diferían de la versión publicada. Se conservan ahora los bytes originales y se comparan las opciones con las ensayadas. La [primera reconstrucción](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52021971926) reprodujo ambas DLL del ZIP de 24 archivos más el manifiesto. El [ensayo de concurrencia](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52022428994) amplió a 115 repintados por perfil la [prueba de Windows](Runtime/tests/windows.cpp). El [ensayo de foco](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52022886533) reprodujo cuatro márgenes visibles al perder el foco con el código original. La corrección superó 1.000 alternancias simuladas. La [prueba de reserva por ventana](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52023567806/job/160853282249) comprobó en ambos perfiles la devolución de ocho contextos nativos mientras cambiaba la ventana principal y la recuperación del dibujo.
 
 ## Base upstream
 
@@ -83,8 +79,4 @@ precompiladas a Git. Las herramientas Microsoft son requisitos externos.
 | proxy-source.zip | `9ff1a14853c56f5d97102486e844e5e7184b9077b857c10f0e715a990d60f2d8` |
 | syncrash-dxwnd-changes.zip | `a513116c3d82dc6a4d857b097f8ee23b10df3b341674c8cdd815c1e9620b6a26` |
 
-La reconstrucción desde upstream más estos cambios se comprobó localmente.
-No se ha comprobado que las compilaciones nativas sean idénticas con otras fechas o herramientas:
-el build del aplicador exige las DLL exactas fijadas por hash. La [ficha del
-candidato](../../docs/CANDIDATO_1.0.4.md) distingue esa limitación de la
-reproducibilidad del EXE C# con sus entradas nativas verificadas.
+La [prueba de 1.0.4](../../docs/CANDIDATO_1.0.4.md) registró la reconstrucción local de las bibliotecas originales. El aplicador exige las DLL concretas fijadas por hash. Que dos máquinas con las mismas herramientas reproduzcan las bibliotecas experimentales no garantiza que otra versión del compilador, del SDK o de las dependencias produzca los mismos bytes.

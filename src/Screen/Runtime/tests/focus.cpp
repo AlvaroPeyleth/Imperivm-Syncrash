@@ -9,7 +9,7 @@ static void Check(bool ok, const char *what) {
         exit(1);
     }
 }
-enum Event { Quiet, RepaintOnce, LoseFocus, DestroyGame, Continuous };
+enum Event { Quiet, RepaintOnce, LoseFocus, DestroyGame, Continuous, LateFocus, LateMinimize, LateReuse };
 static Event event;
 static HWND front;
 static DWORD pid, tid;
@@ -49,7 +49,19 @@ static BOOL WINAPI Place(HWND window, HWND after, int, int, int w, int h, UINT f
     Check(depth <= 12, "unbounded callback recursion");
     Event current = event;
     if (current != Continuous) event = Quiet;
-    if (current == LoseFocus) {
+    if (current == LateFocus || current == LateMinimize || current == LateReuse) {
+        // Force one change in the first pass. The fifth placement only
+        // happens in the second pass, when the usual retry is exhausted.
+        if (placed <= 4) {
+            event = current;
+            if (placed == 1) { ++area.left; Notify(EVENT_OBJECT_LOCATIONCHANGE); }
+        } else {
+            if (current == LateFocus) front = NULL;
+            if (current == LateMinimize) minimized = true;
+            if (current == LateReuse) ++tid;
+            Notify(current == LateFocus ? EVENT_SYSTEM_FOREGROUND : EVENT_OBJECT_LOCATIONCHANGE);
+        }
+    } else if (current == LoseFocus) {
         front = NULL;
         Notify(EVENT_SYSTEM_FOREGROUND);
     } else if (current == RepaintOnce || current == Continuous) {
@@ -112,6 +124,13 @@ int main() {
     Fixture(LoseFocus);
     UpdateBorders();
     Check(maximum == 1 && Visible() == 0, "nested loss of focus hides late margins");
+    for (int i=LateFocus; i<=LateReuse; ++i) {
+        Fixture(static_cast<Event>(i));
+        UpdateBorders();
+        Check(maximum == 1 && placed > 4 && placed <= 8 && Visible() == 0 &&
+              quits == (i == LateReuse ? 1u : 0u), "visibility changed during the second pass");
+    }
+    puts("PASS focus loss, minimize and handle replacement during the final placement pass");
     Fixture(Continuous);
     UpdateBorders();
     Check(maximum == 1 && placed <= 8 && !updating, "bounded handling of continuous events");

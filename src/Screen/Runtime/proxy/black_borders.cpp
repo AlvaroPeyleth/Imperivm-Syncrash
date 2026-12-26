@@ -79,7 +79,7 @@ static void StopBorders()
     realPostQuitMessage(0);
 }
 
-static void RefreshBorders()
+static void RefreshBorders(bool allowPlacement = true)
 {
     // A recycled handle can pass IsWindow. Check the original window's
     // process and thread before reading its position or showing any cover.
@@ -95,6 +95,7 @@ static void RefreshBorders()
         HideBorders();
         return;
     }
+    if (!allowPlacement || closing) return;
     RECT strips[4] = {};
     int count = BorderRectangles(primary, game, strips);
     for (int i = 0; i < 4 && !closing; ++i) {
@@ -129,6 +130,9 @@ static void UpdateBorders()
         RefreshBorders();
         if (closing || !refreshPending) break;
     }
+    // A final notification during the second pass can hide the game.
+    // Check its owner and visibility without placing any more windows.
+    if (!closing && refreshPending) RefreshBorders(false);
     updating = false;
 }
 

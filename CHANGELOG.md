@@ -6,7 +6,7 @@
 - [Recuperación gráfica experimental](src/Screen/README.md#pérdida-de-la-imagen-durante-la-partida). Se evita una segunda liberación de recursos durante un reinicio anidado y se intenta continuar por GDI cuando falla Direct3D. Se pospone la limpieza mientras el juego usa el contexto de dibujo y se limita la recreación del dispositivo tras cambios de modo repetidos.
 - [Repintado de ventanas](src/Screen/README.md#repintado-de-ventanas). Se devuelve a Windows el contexto original también al cambiar de modo durante el dibujo. Se conserva la imagen de la partida al pintar una ventana secundaria y se protege la última devolución frente a peticiones simultáneas de otro hilo.
 - Si el juego solicita otro contexto de dibujo durante un reinicio, se intenta usar el de la ventana sin retirar la imagen en uso.
-- [Pérdida de foco y cierre](src/Screen/README.md#pérdida-de-foco-y-cierre). Los márgenes negros dejan de seguir una ventana que desaparece durante su actualización.
+- [Pérdida de foco y cierre](src/Screen/README.md#pérdida-de-foco-y-cierre). Los márgenes se ocultan si cambia el foco o desaparece la ventana de juego durante su colocación, incluso después de un segundo aviso.
 
 ## v1.0.10 · Aplicador 1.0.10.0 · 26 de diciembre de 2026
 
