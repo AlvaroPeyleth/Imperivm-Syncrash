@@ -20,6 +20,9 @@ internal static partial class SyncrashTests
         appAssembly = System.Reflection.Assembly.ReflectionOnlyLoad(File.ReadAllBytes(appPath));
         Run("Steam skips bad library entries and deduplicates games", SteamLibraries);
         Run("Steam follows linked libraries once and ignores unrelated app IDs", SteamLinkedLibraries);
+        Run("Steam reads appid from AppState, ignoring nested values", SteamNestedAppId);
+        Run("Steam reads installdir from AppState, ignoring nested values", SteamNestedInstallDir);
+        Run("Steam reads paths only from numbered library entries or flat lists", SteamNestedLibraries);
         Run("Steam read failures stay local to each file", SteamReadFailures);
         Run("Steam skips oversized manifests and reads Unicode paths", SteamBoundedMetadata);
         Run("Steam rejects invalid installation names and falls back safely", SteamInstallFolders);
@@ -335,6 +338,54 @@ internal static partial class SyncrashTests
                 return File.ReadAllText(path);
             });
             Assert(games.Count == 1 && games[0] == expected, "missed a linked game or accepted a different app");
+        }
+    }
+
+    private static void SteamManifestScope(string nested, string appId, string expectedFolder)
+    {
+        using (var f = new Fixture())
+        {
+            SteamExe(f.Root, "Otra copia");
+            SteamExe(f.Root, "Edición ñ");
+            SteamExe(f.Root, SteamDefault);
+            File.WriteAllText(Path.Combine(f.Root, "steamapps", SteamManifest),
+                "\"AppState\" // { comment\n{\n\"UserConfig\" { " + nested + " }\n" +
+                SteamPair("APPID", appId) + SteamPair("installdir", "Edición ñ") + "}\n");
+            var games = Syncrash.FindSteamGames(new[] { f.Root }, File.ReadAllText);
+            string expected = Path.Combine(f.Root, "steamapps", "common", expectedFolder, "gbr.exe");
+            Assert(games.Count == 1 && games[0] == expected, "wrong Steam folder, expected " + expectedFolder);
+        }
+    }
+
+    private static void SteamNestedAppId()
+    {
+        SteamManifestScope(SteamPair("appid", "123"), "752580", "Edición ñ");
+        SteamManifestScope(SteamPair("appid", "752580"), "123", SteamDefault);
+    }
+
+    private static void SteamNestedInstallDir()
+    {
+        SteamManifestScope(SteamPair("installdir", "Otra copia"), "752580", "Edición ñ");
+    }
+
+    private static void SteamNestedLibraries()
+    {
+        using (var f = new Fixture())
+        {
+            string library = Path.Combine(f.Root, "Biblioteca ñ");
+            string nested = Path.Combine(f.Root, "Apps");
+            string other = Path.Combine(f.Root, "Otra biblioteca");
+            string expected = SteamExe(library, SteamDefault);
+            string unexpected = SteamExe(nested, SteamDefault);
+            SteamExe(other, SteamDefault);
+            Directory.CreateDirectory(Path.Combine(f.Root, "steamapps"));
+            File.WriteAllText(Path.Combine(f.Root, "steamapps", "libraryfolders.vdf"),
+                "\"LibraryFolders\"\n{\n\"0\" // library\n{\n\"apps\" { " + SteamPair("path", nested) + " }\n" +
+                "\"label\" \"Disco \\\"} //\\\"\"\n" + SteamPair("PaTh", library) + "}\n" +
+                "\"Other\" { " + SteamPair("path", other) + " }\n}\n");
+            var games = Syncrash.FindSteamGames(new[] { f.Root }, File.ReadAllText);
+            Assert(!games.Contains(unexpected), "accepted a library path inside apps");
+            Assert(games.Count == 1 && games[0] == expected, "expected only the numbered library");
         }
     }
 

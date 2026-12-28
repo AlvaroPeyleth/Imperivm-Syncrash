@@ -204,20 +204,48 @@ internal static class Syncrash
         return null;
     }
 
+    private static bool VdfIndex(string name)
+    {
+        return !string.IsNullOrEmpty(name) && name.All(c => c >= '0' && c <= '9');
+    }
+
     private static IEnumerable<string> VdfValues(string text, string key)
     {
-        // Consume comments and quoted pairs before counting braces. Only top-level
-        // numbered values in libraryfolders are paths; nested app IDs are not.
-        const string pattern = @"//[^\r\n]*|[{}]|""([^""\r\n]*)""(?:[ \t]*""([^""\r\n]*)""[ \t]*(?=[\r\n}""]|//|$))?";
+        // Ignore braces in comments and quoted values, including escaped quotes.
+        const string quoted = @"""([^""\\\r\n]*(?:\\[^\r\n][^""\\\r\n]*)*)""";
+        const string pattern = @"//[^\r\n]*|[{}]|" + quoted + @"(?:[ \t]*" + quoted + @"[ \t]*(?=[\r\n}""]|//|$))?";
+        bool libraries = key == "path";
+        string root = libraries ? "LibraryFolders" : "AppState";
+        string block = null;
+        bool inRoot = false, inLibrary = false;
         int depth = 0;
         for (Match match = Regex.Match(text, pattern); match.Success; match = match.NextMatch())
         {
-            if (match.Value == "{") { depth++; continue; }
-            if (match.Value == "}") { if (depth > 0) depth--; continue; }
-            if (!match.Groups[2].Success) continue;
+            if (match.Value == "{")
+            {
+                if (depth == 0) inRoot = string.Equals(block, root, StringComparison.OrdinalIgnoreCase);
+                if (depth == 1) inLibrary = VdfIndex(block);
+                block = null;
+                depth++;
+                continue;
+            }
+            if (match.Value == "}")
+            {
+                block = null;
+                if (depth > 0) depth--;
+                continue;
+            }
+            if (!match.Groups[1].Success) continue; // Comment between a block name and its brace.
             string name = match.Groups[1].Value;
-            bool legacy = key == "path" && depth == 1 && name.Length > 0 && name.All(c => c >= '0' && c <= '9');
-            if (legacy || name.Equals(key, StringComparison.OrdinalIgnoreCase))
+            if (!match.Groups[2].Success) { block = name; continue; }
+            block = null;
+
+            // Flat pairs are also supported. In a block, only read direct fields of
+            // AppState or numbered libraries. Older lists use the number as the key.
+            if (depth != 0 && !inRoot) continue;
+            bool legacy = libraries && depth == 1 && VdfIndex(name);
+            bool direct = depth == 0 || (libraries ? depth == 2 && inLibrary : depth == 1);
+            if (legacy || (direct && name.Equals(key, StringComparison.OrdinalIgnoreCase)))
                 yield return match.Groups[2].Value.Replace("\\\\", "\\");
         }
     }
