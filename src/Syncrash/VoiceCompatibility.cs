@@ -303,15 +303,37 @@ internal static class VoiceCompatibility
             throw new IOException("No se pueden cambiar las voces porque " + Path.GetFileName(path) + " es de solo lectura.");
     }
 
-    // Check installed and requested files before any write, deletion, or base patch.
-    private static bool Inspect(string directory, VoiceRecord record, VoiceLanguage target, bool forUpdate = false)
+    // An observed gap can be filled by a foreign WAV, even one with the same hash.
+    // Persist only the remaining claims before a locked WAV or the base patch can
+    // interrupt an update. Read-only checks must never publish a journal.
+    private static bool Inspect(string directory, VoiceCatalog catalog, VoiceRecord record, VoiceLanguage target, bool forUpdate = false)
     {
         var owned = record.Owned;
         var wanted = Files(target);
-        foreach (var file in new List<VoiceFile>(owned.Values))
+        var present = new Dictionary<VoiceFile, string>();
+        foreach (var file in owned.Values)
         {
             string path = SafePath(directory, file.Destination);
-            if (!Exists(path)) { owned.Remove(file.Destination); continue; }
+            if (Exists(path)) present.Add(file, path);
+        }
+        if (present.Count != owned.Count)
+        {
+            owned.Clear();
+            foreach (var file in present.Keys) owned.Add(file.Destination, file);
+            if (forUpdate)
+            {
+                RequireWritable(SafePath(directory, Marker));
+                byte[] pending = new Progress(catalog).Snapshot(owned.Values);
+                Publish(directory, Marker, pending, record.RecordHash);
+                record.RecordHash = PatchEngine.HashBytes(pending);
+                record.Owner = PendingOwner;
+                record.Status = "pending";
+            }
+        }
+        foreach (var entry in present)
+        {
+            VoiceFile file = entry.Key;
+            string path = entry.Value;
             if (PatchEngine.HashFile(path) != file.Hash)
                 throw new IOException("Se ha modificado una voz registrada. Se conserva: " + file.Destination);
             VoiceFile desired;
@@ -445,7 +467,7 @@ internal static class VoiceCompatibility
             {
                 checkClosed();
                 VoiceRecord record = ReadRecord(directory, catalog);
-                Inspect(directory, record, target, true);
+                Inspect(directory, catalog, record, target, true);
                 if (target != null)
                     foreach (VoiceFile file in target.Files)
                         if (file.Data == null || PatchEngine.HashBytes(file.Data) != file.Hash)
@@ -454,7 +476,7 @@ internal static class VoiceCompatibility
                 checkClosed();
                 CheckRecord(directory, record.RecordHash);
                 if (record.Owner == null && target == null) return false;
-                if (Inspect(directory, record, target, true) && record.Owner == Owner) return false;
+                if (Inspect(directory, catalog, record, target, true) && record.Owner == Owner) return false;
                 try
                 {
                     string journalHash = UpdateFiles(directory, catalog, record, target, checkClosed, afterWrite);
@@ -512,14 +534,18 @@ internal static class VoiceCompatibility
         return value == "spanish" ? "español" : value == "italian" ? "italiano" : "inglés";
     }
 
+    internal static bool Check(string directory, VoiceCatalog catalog, VoiceLanguage target)
+    {
+        return Inspect(directory, catalog, ReadRecord(directory, catalog), target);
+    }
+
     internal static string CheckGame(string path, out bool complete)
     {
         string directory = GameDirectory(path);
         VoiceCatalog catalog = Catalog();
         VoiceLanguage target = Language(catalog, SelectedLanguage(directory));
         LoadAudio(directory, target, catalog.DataHash);
-        VoiceRecord record = ReadRecord(directory, catalog);
-        complete = Inspect(directory, record, target);
+        complete = Check(directory, catalog, target);
         return complete ? "Voces instaladas y verificadas: " + DisplayLanguage(target.Language) + "." :
             "Voces pendientes de aplicar o actualizar para " + DisplayLanguage(target.Language) + ". No se ha modificado ningún archivo.";
     }

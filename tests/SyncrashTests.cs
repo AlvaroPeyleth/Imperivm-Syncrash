@@ -111,6 +111,9 @@ internal static partial class SyncrashTests
         Run("voice embedded catalog and read-only CLI", VoiceEmbeddedCatalog);
         Run("voice junction targets and late collisions preserved", VoiceJunctionAndRace);
         Run("voice base failure occurs before audio writes", VoiceBaseFailure);
+        Run("voice base failure forgets gaps in installed and pending records", VoiceMissingBeforeBase);
+        Run("voice repair preserves a replacement through another language installation", VoiceReinstallAfterGap);
+        Run("voice repair forgets gaps even when another WAV is locked", VoiceMissingWithLock);
         Console.WriteLine("PASS: " + passed + " synthetic/Windows tests");
         return 0;
     }

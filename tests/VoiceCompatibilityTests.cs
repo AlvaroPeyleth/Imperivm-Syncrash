@@ -295,8 +295,15 @@ internal static partial class SyncrashTests
     {
         using (var f = new Fixture())
         {
-            var c = VoiceFixture(); Voices(f, c, "spanish");
+            var c = VoiceFixture();
+            Assert(!VoiceCompatibility.Check(f.Root, c, c.Languages[0]) &&
+                !Directory.Exists(Path.Combine(f.Root, VoiceCompatibility.StateDirectory)), "query created voice state");
+            Voices(f, c, "spanish");
             string first = VoicePath(f, c.Languages[0].Files[0]); File.Delete(first);
+            string marker = Path.Combine(f.Root, VoiceCompatibility.Marker);
+            string original = PatchEngine.HashFile(marker);
+            Assert(!VoiceCompatibility.Check(f.Root, c, c.Languages[0]) && PatchEngine.HashFile(marker) == original &&
+                !File.Exists(first), "query updated a partial installation");
             Assert(Voices(f, c, "spanish"), "missing file not restored"); AssertVoices(f, c, "spanish");
             Throws<IOException>(() => Voices(f, c, "english", i => { if (i == 1) throw new IOException("fault"); }));
             File.WriteAllText(first, "preserve");
@@ -475,6 +482,82 @@ internal static partial class SyncrashTests
         {
             Assert(Cli("--check-voices \"" + f.Target + "\"") == 1, "check accepted missing Settings");
             Assert(!Directory.Exists(Path.Combine(f.Root, VoiceCompatibility.StateDirectory)), "read-only check created state");
+        }
+    }
+
+    private static void VoiceMissingBeforeBase()
+    {
+        foreach (string state in new[] { "installed", "pending", "trial" })
+        foreach (bool retry in new[] { false, true })
+        using (var f = new Fixture())
+        {
+            var c = VoiceFixture();
+            var lang = c.Languages[0];
+            Voices(f, c, lang.Language);
+            string marker = Path.Combine(f.Root, VoiceCompatibility.Marker);
+            if (state == "pending") InterruptVoices(f, c, "english", 0);
+            if (state == "trial")
+                using (var output = File.Create(marker))
+                    new DataContractJsonSerializer(typeof(VoiceRecord)).WriteObject(output,
+                        new VoiceRecord { Owner = "syncrash-voice-trial-v1", LegacyLanguage = lang.Language, LegacyFiles = lang.Files });
+            string missing = VoicePath(f, lang.Files[0]);
+            string remaining = VoicePath(f, lang.Files[1]);
+            File.Delete(missing);
+            bool called = false;
+            Throws<IOException>(() => VoiceCompatibility.Configure(f.Root, c, lang, delegate { },
+                () => { called = true; throw new IOException("base failure"); }, null));
+            Assert(called && !File.Exists(missing) && PatchEngine.HashFile(remaining) == lang.Files[1].Hash,
+                "failed base changed audio or was never reached");
+            File.WriteAllBytes(missing, lang.Files[0].Data);
+            if (retry)
+            {
+                called = false;
+                Throws<IOException>(() => VoiceCompatibility.Configure(f.Root, c, lang, delegate { }, () => called = true, null));
+                Assert(!called && File.Exists(remaining), "retried over a replacement WAV");
+            }
+            Assert(Voices(f, c, null) && !File.Exists(remaining) && !File.Exists(marker), "lost confirmed WAV on removal");
+            Assert(File.Exists(missing) && PatchEngine.HashFile(missing) == lang.Files[0].Hash,
+                "removed an identical replacement after base failure: " + state);
+        }
+    }
+
+    private static void VoiceReinstallAfterGap()
+    {
+        using (var f = new Fixture())
+        {
+            var c = VoiceFixture();
+            var english = c.Languages[2];
+            VoiceFile extra = english.Files[2];
+            Voices(f, c, english.Language);
+            string path = VoicePath(f, extra);
+            File.Delete(path);
+            Throws<InvalidOperationException>(() => VoiceCompatibility.Configure(f.Root, c, english,
+                delegate { }, delegate { throw new InvalidOperationException("base failure"); }, null));
+            File.WriteAllBytes(path, extra.Data);
+            Assert(Voices(f, c, "spanish"), "could not install a language without the missing destination");
+            AssertVoices(f, c, "spanish");
+            Assert(Voices(f, c, null) && !Voices(f, c, null), "removal did not finish");
+            Assert(File.Exists(path) && PatchEngine.HashFile(path) == extra.Hash, "adopted the replacement English WAV");
+        }
+    }
+
+    private static void VoiceMissingWithLock()
+    {
+        foreach (int index in new[] { 0, 1 })
+        using (var f = new Fixture())
+        {
+            var c = VoiceFixture();
+            var lang = c.Languages[0];
+            Voices(f, c, lang.Language);
+            string missing = VoicePath(f, lang.Files[index]);
+            string remaining = VoicePath(f, lang.Files[1 - index]);
+            File.Delete(missing);
+            bool called = false;
+            using (File.Open(remaining, FileMode.Open, FileAccess.Read, FileShare.None))
+                Throws<IOException>(() => VoiceCompatibility.Configure(f.Root, c, lang, delegate { }, () => called = true, null));
+            Assert(!called && !File.Exists(missing) && PatchEngine.HashFile(remaining) == lang.Files[1 - index].Hash,
+                "locked WAV did not block the base patch");
+            PreserveOnRemoval(f, c, lang.Files[index]);
         }
     }
 

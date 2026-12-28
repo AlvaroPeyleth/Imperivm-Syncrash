@@ -109,6 +109,10 @@ En v1.0.9 una interrupción puede dejar registradas rutas en las que Syncrash a�
 
 Desde v1.0.10, `.syncrash-voices/manifest.json` guarda qué WAV se han confirmado. El registro pendiente v3 vincula cada marca al orden, la ruta y el contenido del catálogo. Se marca un archivo después de escribirlo y se retira la marca antes de borrarlo. Si cambia el registro, la operación se detiene. Los archivos de solo lectura que habría que modificar y las carpetas bloqueadas por archivos se detectan antes del parche base.
 
+**Reparación en desarrollo · 29/12/2026.** Si al aplicar o retirar falta un WAV registrado, Syncrash guarda su ausencia antes de leer el resto de las grabaciones o aplicar el parche base. Si la operación falla y alguien coloca allí un archivo idéntico, la retirada lo conserva. Reinstalar un idioma que necesita esa ruta se detiene hasta que revises el archivo y lo guardes aparte. La consulta `--check-voices` no crea carpetas ni actualiza el registro. Si el registro no se puede escribir, resuelve el bloqueo antes de añadir otros WAV.
+
+Las tres [regresiones de voces](../tests/VoiceCompatibilityTests.cs) reprodujeron el borrado en el motor anterior. Con el cambio pasaron 23 pruebas de voces en Linux con Mono, incluida la instalación en español y posterior retirada tras perder una voz exclusiva del inglés. Se comprobaron también 42 combinaciones de ausencias, estados y reintentos con .NET 8. Queda validar los bloqueos de borrado en Windows.
+
 Al instalar voces, el aplicador mantiene `Settings.ini` abierto para lectura y usa un solo idioma durante toda la operación. Si el archivo supera 1 MiB, revisa la configuración antes de reintentar. La retirada de voces no necesita este archivo.
 
 - Si otro proceso bloquea un WAV, ciérralo y vuelve a aplicar. Desmarca la casilla si quieres retirar las voces confirmadas. Se conservan las instalaciones terminadas de la versión anterior y se admite la migración del prototipo reconocido.

@@ -2,6 +2,7 @@
 
 ## En desarrollo · 29 de diciembre de 2026
 
+- La [recuperación de voces](docs/FUNCIONAMIENTO.md#recuperación-de-voces) deja de atribuirse los WAV ausentes al reparar, incluso si falla el parche base o hay otra voz bloqueada. Así se conserva una copia ajena idéntica colocada después.
 - La [detección de Steam](docs/FUNCIONAMIENTO.md#estabilidad-del-aplicador) ignora los datos de usuario y de otras aplicaciones que podían ocultar la copia correcta de Imperivm.
 - La [ventana](docs/FUNCIONAMIENTO.md#estabilidad-del-aplicador) protege el resultado del parche frente a acciones simultáneas y cancela el inicio si la ventana ya se ha cerrado.
 - Al comprobar o aplicar el parche base, el [diagnóstico de la instalación](docs/FUNCIONAMIENTO.md#estabilidad-del-aplicador) distingue si falta `Packs/data.pak` o si su contenido es incompatible. La descarga v1.0.11 sigue sin cambios.
