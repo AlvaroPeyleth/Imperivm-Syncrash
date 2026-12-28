@@ -100,6 +100,9 @@ internal static partial class SyncrashTests
         Run("voice removal rejects a file blocking the state directory", VoiceBlockedStateDirectory);
         Run("voice operations preserve records changed during the base patch", VoiceRecordChangedDuringPatch);
         Run("voice operations preserve a replaced final journal", VoiceRecordChangedAfterWrites);
+        Run("missing settings explain how to choose a language and permit removal", VoiceMissingSettings);
+        Run("missing voice PAKs identify relative files without writes", VoiceMissingPaks);
+        Run("voice read locks and incompatible content keep their own errors", VoiceInputLocks);
         Run("voice settings reject excessive sizes and accept UTF-16 BOM", VoiceBoundedSettings);
         Run("voice record survives read and delete locks during removal", VoiceLockedDuringRemoval);
         Run("voice missing files repair and changed pending files survive", VoiceMissingAndModifiedPending);

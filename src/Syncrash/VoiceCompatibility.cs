@@ -121,9 +121,25 @@ internal static class VoiceCompatibility
         return File.Exists(path);
     }
 
+    private static FileStream OpenVoiceInput(string directory, string relative, string advice)
+    {
+        string path = SafePath(directory, relative);
+        try { return File.OpenRead(path); }
+        catch (IOException error)
+        {
+            if (!(error is FileNotFoundException) && !(error is DirectoryNotFoundException)) throw;
+            throw new InvalidOperationException("No se encuentra " + relative + ". " + advice, error);
+        }
+    }
+
+    private static FileStream OpenSettings(string directory)
+    {
+        return OpenVoiceInput(directory, "Settings.ini", "Abre el juego, elige el idioma y ciérralo antes de reintentar.");
+    }
+
     internal static string SelectedLanguage(string directory)
     {
-        using (var settings = File.OpenRead(SafePath(directory, "Settings.ini")))
+        using (var settings = OpenSettings(directory))
             return ReadLanguage(settings);
     }
 
@@ -153,9 +169,10 @@ internal static class VoiceCompatibility
     // Allow other readers, but block writes to the PAK during extraction.
     internal static void LoadAudio(string directory, VoiceLanguage language, string dataHash)
     {
-        if (PatchEngine.HashFile(SafePath(directory, "Packs/data.pak")) != dataHash)
-            throw new InvalidDataException("data.pak no coincide con la versión de voces admitida.");
-        using (var stream = new FileStream(SafePath(directory, "local/" + language.Language + ".pak"), FileMode.Open, FileAccess.Read, FileShare.Read))
+        using (var data = OpenVoiceInput(directory, "Packs/data.pak", "Comprueba que has elegido el gbr.exe de la instalación de Steam."))
+            if (PatchEngine.HashStream(data) != dataHash)
+                throw new InvalidDataException("data.pak no coincide con la versión de voces admitida.");
+        using (var stream = OpenVoiceInput(directory, "local/" + language.Language + ".pak", "Comprueba que el idioma seleccionado está instalado."))
         using (var reader = new BinaryReader(stream, Encoding.GetEncoding(28591)))
         {
             using (var sha = System.Security.Cryptography.SHA256.Create())
@@ -519,7 +536,7 @@ internal static class VoiceCompatibility
         VoiceCatalog catalog = Catalog();
         // Keep the selected language stable on Windows without reopening Settings.ini
         // for every WAV. Removing voices must also work if the INI no longer exists.
-        using (var settings = enabled ? File.OpenRead(SafePath(directory, "Settings.ini")) : null)
+        using (var settings = enabled ? OpenSettings(directory) : null)
         {
             VoiceLanguage target = enabled ? Language(catalog, ReadLanguage(settings)) : null;
             if (target != null) LoadAudio(directory, target, catalog.DataHash);

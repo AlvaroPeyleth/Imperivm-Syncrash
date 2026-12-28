@@ -113,6 +113,10 @@ Desde v1.0.10, `.syncrash-voices/manifest.json` guarda qué WAV se han confirmad
 
 Las tres [regresiones de voces](../tests/VoiceCompatibilityTests.cs) reprodujeron el borrado en el motor anterior. Con el cambio pasaron 23 pruebas de voces en Linux con Mono, incluida la instalación en español y posterior retirada tras perder una voz exclusiva del inglés. Se comprobaron también 42 combinaciones de ausencias, estados y reintentos con .NET 8. Queda validar los bloqueos de borrado en Windows.
 
+**Archivos necesarios para las voces · en desarrollo, 29/12/2026.** Al aplicar con voces o usar `--check-voices`, si falta `Settings.ini`, elige el idioma en el juego y ciérralo antes de reintentar. Si falta `Packs/data.pak`, comprueba que seleccionaste el ejecutable de la instalación de Steam. Para un PAK ausente en `local/`, comprueba que está instalado el idioma indicado. Los avisos de archivo ausente se distinguen de los de bloqueo y contenido incompatible.
+
+En Linux con Mono, las dos regresiones de archivos ausentes fallaron antes del cambio. Después pasaron 26 métodos de voces, incluida la retirada sin `Settings.ini` y la comprobación de bloqueos de lectura. Queda verificar los permisos de Windows.
+
 Al instalar voces, el aplicador mantiene `Settings.ini` abierto para lectura y usa un solo idioma durante toda la operación. Si el archivo supera 1 MiB, revisa la configuración antes de reintentar. La retirada de voces no necesita este archivo.
 
 - Si otro proceso bloquea un WAV, ciérralo y vuelve a aplicar. Desmarca la casilla si quieres retirar las voces confirmadas. Se conservan las instalaciones terminadas de la versión anterior y se admite la migración del prototipo reconocido.

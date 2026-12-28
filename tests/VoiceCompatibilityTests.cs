@@ -407,6 +407,82 @@ internal static partial class SyncrashTests
         }
     }
 
+    private static void AssertMissingVoiceInput(Fixture f, string relative, string advice)
+    {
+        bool ignored;
+        var check = Throws<InvalidOperationException>(() => VoiceCompatibility.CheckGame(f.Target, out ignored));
+        var apply = Throws<InvalidOperationException>(() => Syncrash.ConfigureOptions(f.Target, true, true, out ignored));
+        Assert(check.Message == apply.Message && check.Message.Contains("No se encuentra " + relative) &&
+            check.Message.Contains(advice) && !check.Message.Contains(f.Root), "missing voice input diagnostic");
+        foreach (var error in new[] { check, apply })
+            Assert(error.InnerException is FileNotFoundException || error.InnerException is DirectoryNotFoundException,
+                "missing voice input lost its cause");
+        Assert(!Directory.Exists(Path.Combine(f.Root, VoiceCompatibility.StateDirectory)) &&
+            Hex(File.ReadAllBytes(f.Target)) == Hex(f.Source) && f.Stages() == 0, "missing voice input changed installation");
+    }
+
+    private static void VoiceMissingSettings()
+    {
+        using (var f = new Fixture())
+        {
+            AssertMissingVoiceInput(f, "Settings.ini", "idioma");
+            bool changed;
+            VoiceCompatibility.ConfigureGame(f.Target, false, delegate { }, out changed);
+            Assert(!changed && !File.Exists(Path.Combine(f.Root, "Settings.ini")) &&
+                !Directory.Exists(Path.Combine(f.Root, VoiceCompatibility.StateDirectory)), "removal required or created settings");
+        }
+    }
+
+    private static void VoiceMissingPaks()
+    {
+        using (var f = new Fixture())
+        {
+            string local = Path.Combine(f.Root, "local");
+            var catalog = VoiceFixture();
+            foreach (bool folder in new[] { false, true })
+            {
+                if (folder) Directory.CreateDirectory(local);
+                foreach (var language in catalog.Languages)
+                {
+                    var error = Throws<InvalidOperationException>(() =>
+                        VoiceCompatibility.LoadAudio(f.Root, language, PatchEngine.HashBytes(f.PakData)));
+                    Assert(error.Message.Contains("No se encuentra local/" + language.Language + ".pak") &&
+                        error.Message.Contains("idioma") && !error.Message.Contains(f.Root) &&
+                        (error.InnerException is FileNotFoundException || error.InnerException is DirectoryNotFoundException),
+                        "missing language pack diagnostic");
+                }
+                Assert(Directory.Exists(local) == folder && (!folder || Directory.GetFiles(local).Length == 0), "created voice pack");
+            }
+            File.WriteAllText(Path.Combine(f.Root, "Settings.ini"), "[Language]\nDefault=Spanish\n");
+            File.Delete(f.Pak);
+            AssertMissingVoiceInput(f, "Packs/data.pak", "Steam");
+            Directory.Delete(Path.GetDirectoryName(f.Pak));
+            AssertMissingVoiceInput(f, "Packs/data.pak", "Steam");
+            Assert(!Directory.Exists(Path.GetDirectoryName(f.Pak)), "created Packs folder");
+        }
+    }
+
+    private static void VoiceInputLocks()
+    {
+        using (var f = new Fixture())
+        {
+            string settings = Path.Combine(f.Root, "Settings.ini");
+            File.WriteAllText(settings, "[Language]\nDefault=Spanish\n");
+            using (File.Open(settings, FileMode.Open, FileAccess.Read, FileShare.None))
+                Throws<IOException>(() => VoiceCompatibility.SelectedLanguage(f.Root));
+            var language = VoiceFixture().Languages[0];
+            string local = Path.Combine(f.Root, "local", "spanish.pak");
+            Directory.CreateDirectory(Path.GetDirectoryName(local));
+            File.WriteAllBytes(local, f.PakData);
+            string hash = PatchEngine.HashBytes(f.PakData);
+            foreach (string file in new[] { f.Pak, local })
+                using (File.Open(file, FileMode.Open, FileAccess.Read, FileShare.None))
+                    Throws<IOException>(() => VoiceCompatibility.LoadAudio(f.Root, language, hash));
+            Throws<InvalidDataException>(() => VoiceCompatibility.LoadAudio(f.Root, language, "wrong"));
+            Throws<InvalidDataException>(() => VoiceCompatibility.LoadAudio(f.Root, language, hash));
+        }
+    }
+
     private static void VoiceBoundedSettings()
     {
         using (var f = new Fixture())

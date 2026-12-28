@@ -2,6 +2,7 @@
 
 ## En desarrollo · 29 de diciembre de 2026
 
+- Al [comprobar o reparar voces](docs/FUNCIONAMIENTO.md#recuperación-de-voces), el aviso identifica el archivo que falta y explica cómo recuperarlo.
 - La [recuperación de voces](docs/FUNCIONAMIENTO.md#recuperación-de-voces) deja de atribuirse los WAV ausentes al reparar, incluso si falla el parche base o hay otra voz bloqueada. Así se conserva una copia ajena idéntica colocada después.
 - La [detección de Steam](docs/FUNCIONAMIENTO.md#estabilidad-del-aplicador) ignora los datos de usuario y de otras aplicaciones que podían ocultar la copia correcta de Imperivm.
 - La [ventana](docs/FUNCIONAMIENTO.md#estabilidad-del-aplicador) protege el resultado del parche frente a acciones simultáneas y cancela el inicio si la ventana ya se ha cerrado.
