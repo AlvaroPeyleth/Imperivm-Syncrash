@@ -2,6 +2,7 @@
 
 ## En desarrollo · 29 de diciembre de 2026
 
+- La [ventana](docs/FUNCIONAMIENTO.md#estabilidad-del-aplicador) protege el resultado del parche frente a acciones simultáneas y cancela el inicio si la ventana ya se ha cerrado.
 - Al comprobar o aplicar el parche base, el [diagnóstico de la instalación](docs/FUNCIONAMIENTO.md#estabilidad-del-aplicador) distingue si falta `Packs/data.pak` o si su contenido es incompatible. La descarga v1.0.11 sigue sin cambios.
 
 ## v1.0.11 · Aplicador 1.0.11.0 · 27 de diciembre de 2026

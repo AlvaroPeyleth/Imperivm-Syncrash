@@ -909,8 +909,8 @@ internal static partial class SyncrashTests
             var status = WindowControl(window, "status");
             string before = status.Text;
             Assert(window.SelectFile(() => null) == null && status.Text == before, "cancellation changed state");
-            Assert(window.SelectFile(delegate { throw new System.ComponentModel.Win32Exception("shell failure"); }) == null &&
-                status.Text.Contains("shell failure"), "shell error lost");
+            Assert(window.SelectFile(delegate { throw new System.ComponentModel.Win32Exception("A&B"); }) == null &&
+                status.Text.Contains("A&B") && !((System.Windows.Forms.Label)status).UseMnemonic, "shell error lost");
             Throws<ApplicationException>(() => window.SelectFile(delegate { throw new ApplicationException(); }));
             Assert(window.SelectFile(() => "prueba ñ") == "prueba ñ", "selection could not be retried");
             Assert(window.SelectFile(delegate { window.Dispose(); return "late"; }) == null, "late selection accepted");
@@ -927,6 +927,12 @@ internal static partial class SyncrashTests
             var status = WindowControl(window, "status");
             var pending = new TaskCompletionSource<string>();
             Task first = window.RunApplyAsync(() => pending.Task);
+            bool selected = false;
+            Assert(window.SelectFile(delegate { selected = true; return "unexpected"; }) == null && !selected,
+                "file picker opened while applying");
+            var repo = WindowControl(window, "repo");
+            var sources = WindowControl(window, "sourceLink");
+            Assert(!repo.Enabled && !sources.Enabled, "links can replace the patch status while applying");
             bool repeated = false;
             window.RunApplyAsync(delegate { repeated = true; return Task.FromResult("duplicate"); }).GetAwaiter().GetResult();
             window.Close();
@@ -934,10 +940,12 @@ internal static partial class SyncrashTests
             pending.SetResult("done");
             System.Windows.Forms.Application.DoEvents();
             first.GetAwaiter().GetResult();
-            Assert(apply.Enabled && WindowControl(window, "browse").Enabled && WindowControl(window, "repairVoices").Enabled &&
+            Assert(apply.Enabled && repo.Enabled && sources.Enabled && WindowControl(window, "browse").Enabled &&
+                WindowControl(window, "repairVoices").Enabled &&
                 !WindowControl(window, "adaptiveScreen").Enabled && status.Text == "done", "controls not restored");
             window.RunApplyAsync(delegate { throw new PatchBusyException(); }).GetAwaiter().GetResult();
-            Assert(apply.Enabled && status.Text == new PatchBusyException().Message, "busy error blocked retry");
+            Assert(apply.Enabled && repo.Enabled && sources.Enabled && status.Text == new PatchBusyException().Message,
+                "busy error blocked retry");
             window.Close();
             Assert(window.IsDisposed, "close remained blocked");
         }
@@ -945,6 +953,14 @@ internal static partial class SyncrashTests
 
     private static void WindowDisposed()
     {
+        using (var window = new SyncrashWindow())
+        {
+            var status = WindowControl(window, "status");
+            bool started = false;
+            status.TextChanged += delegate { window.Dispose(); };
+            window.RunApplyAsync(delegate { started = true; return Task.FromResult("late"); }).GetAwaiter().GetResult();
+            Assert(window.IsDisposed && !started, "patch started after disposal during the initial status update");
+        }
         foreach (Exception error in new Exception[] { null, new PatchBusyException(), new IOException("missing file"), new ApplicationException() })
         using (var window = new SyncrashWindow())
         {

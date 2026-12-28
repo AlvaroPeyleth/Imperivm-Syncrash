@@ -18,7 +18,9 @@ internal sealed class SyncrashWindow : Form
     private readonly Button apply = new Button();
     private readonly CheckBox adaptiveScreen = new CheckBox();
     private readonly CheckBox repairVoices = new CheckBox();
-    private readonly Label status = new Label();
+    private readonly Label status = new Label { UseMnemonic = false };
+    private readonly LinkLabel repo;
+    private readonly LinkLabel sourceLink;
     private readonly ToolTip tips = new ToolTip { AutoPopDelay = 15000, InitialDelay = 350, ReshowDelay = 100 };
     private readonly bool screenAvailable = ScreenCompatibility.HasEmbeddedScreen();
     private bool busy;
@@ -127,15 +129,20 @@ internal sealed class SyncrashWindow : Form
         AddRow(body, voiceHelp);
         tips.SetToolTip(repairVoices, "Recupera voces desde tus archivos del juego. Si cambias de idioma, cierra el juego y vuelve a aplicar Syncrash antes de jugar. Al retirarlas, conserva los archivos ajenos o modificados.");
 
-        var repo = new LinkLabel { Text = "Proyecto y código", AutoSize = true, LinkColor = Crimson, ActiveLinkColor = Ink, VisitedLinkColor = Crimson, Margin = new Padding(0, 0, 20, 0), AccessibleName = "Abrir repositorio de Syncrash" };
+        repo = new LinkLabel { Text = "Proyecto y código", AutoSize = true, LinkColor = Crimson, ActiveLinkColor = Ink, VisitedLinkColor = Crimson, Margin = new Padding(0, 0, 20, 0), AccessibleName = "Abrir repositorio de Syncrash" };
         repo.LinkClicked += delegate
         {
             try { Process.Start(new ProcessStartInfo(Repository) { UseShellExecute = true }); }
-            catch (Exception) { status.Text = "No se pudo abrir el navegador. El enlace está en el README del proyecto."; }
+            catch (Exception)
+            {
+                if (!CanUseWindow) return;
+                status.ForeColor = Crimson;
+                status.Text = "No se pudo abrir el navegador. El enlace está en el README del proyecto.";
+            }
         };
         var links = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill, Margin = new Padding(0, 6, 0, 0) };
         var help = new LinkLabel { Text = "Qué cambia", AutoSize = true, LinkColor = Crimson, Margin = new Padding(0, 0, 20, 0), AccessibleName = "Mostrar información y recuperación del parche" };
-        var sourceLink = new LinkLabel { Text = "Licencias y fuentes de pantalla", AutoSize = true, LinkColor = Crimson, Margin = Padding.Empty, Visible = screenAvailable };
+        sourceLink = new LinkLabel { Text = "Licencias y fuentes de pantalla", AutoSize = true, LinkColor = Crimson, Margin = Padding.Empty, Visible = screenAvailable };
         links.Controls.Add(help);
         links.Controls.Add(repo);
         links.Controls.Add(sourceLink);
@@ -253,7 +260,7 @@ internal sealed class SyncrashWindow : Form
 
     internal string SelectFile(Func<string> select)
     {
-        if (!CanUseWindow) return null;
+        if (busy || !CanUseWindow) return null;
         try
         {
             string file = select();
@@ -358,16 +365,19 @@ internal sealed class SyncrashWindow : Form
     {
         if (busy || !CanUseWindow) return;
         busy = true;
-        apply.Enabled = browse.Enabled = adaptiveScreen.Enabled = repairVoices.Enabled = false;
-        apply.Text = "Aplicando…";
-        status.Text = "Comprobando archivos y aplicando las opciones…";
-        status.ForeColor = Ink;
         try
         {
+            apply.Enabled = browse.Enabled = adaptiveScreen.Enabled = repairVoices.Enabled = false;
+            repo.Enabled = sourceLink.Enabled = false;
+            apply.Text = "Aplicando…";
+            status.ForeColor = Ink;
+            status.Text = "Comprobando archivos y aplicando las opciones…";
+            // A synchronous control event can dispose the form before any work starts.
+            if (!CanUseWindow) return;
             string result = await operation();
             if (!CanUseWindow) return;
-            status.Text = result;
             status.ForeColor = Color.FromArgb(34, 87, 58);
+            status.Text = result;
         }
         catch (PatchBusyException error)
         {
@@ -390,6 +400,7 @@ internal sealed class SyncrashWindow : Form
             if (CanUseWindow)
             {
                 apply.Enabled = browse.Enabled = true;
+                repo.Enabled = sourceLink.Enabled = true;
                 adaptiveScreen.Enabled = screenAvailable;
                 repairVoices.Enabled = true;
                 apply.Text = "Aplicar parche";
