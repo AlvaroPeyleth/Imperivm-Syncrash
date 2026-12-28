@@ -28,6 +28,8 @@ internal static partial class SyncrashTests
         Run("apply and idempotence without writes", ApplyAndIdempotence);
         Run("upgrade routing, check, application and idempotence", Upgrade);
         Run("upgrade failure and source changes preserve actual state", UpgradeFailures);
+        Run("missing PAK or Packs directory reported without writes", MissingDataPak);
+        Run("locked PAK preserves the read error and allows retry", LockedDataPak);
         Run("bad source and PAK rejected", BadInputs);
         Run("truncated and out-of-range recipe rejected", BadRecipe);
         Run("wrong expected output rejected", BadOutput);
@@ -514,12 +516,47 @@ internal static partial class SyncrashTests
         }
     }
 
+    private static void MissingDataPak()
+    {
+        using (var f = new Fixture())
+        {
+            File.Delete(f.Pak);
+            foreach (bool removeDirectory in new[] { false, true })
+            {
+                if (removeDirectory) Directory.Delete(Path.GetDirectoryName(f.Pak));
+                var check = Throws<InvalidOperationException>(() => f.Check(delegate { }));
+                var apply = Throws<InvalidOperationException>(() => f.Apply());
+                Assert(check.Message.Contains("No se encuentra Packs/data.pak") && check.Message == apply.Message,
+                    "missing PAK reported as incompatible");
+                Assert(!File.Exists(f.Pak) && Hex(File.ReadAllBytes(f.Target)) == Hex(f.Source) && f.Stages() == 0,
+                    "missing PAK changed the installation");
+            }
+        }
+    }
+
+    private static void LockedDataPak()
+    {
+        using (var f = new Fixture())
+        {
+            using (File.Open(f.Pak, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                Throws<IOException>(() => f.Check(delegate { }));
+                Throws<IOException>(() => f.Apply());
+            }
+            Assert(Hex(File.ReadAllBytes(f.Target)) == Hex(f.Source) && f.Stages() == 0, "locked PAK wrote");
+            Assert(f.Apply() == PatchStatus.Applied, "retry after unlocking PAK failed");
+        }
+    }
+
     private static void BadInputs()
     {
         using (var f = new Fixture())
         {
             File.WriteAllBytes(f.Pak, new byte[] { 0 });
-            Throws<InvalidOperationException>(delegate { f.Apply(); });
+            var check = Throws<InvalidOperationException>(() => f.Check(delegate { }));
+            var apply = Throws<InvalidOperationException>(() => f.Apply());
+            Assert(check.Message.Contains("Packs/data.pak no coincide") && check.Message == apply.Message,
+                "incompatible PAK diagnostic");
             Assert(Hex(File.ReadAllBytes(f.Target)) == Hex(f.Source) && f.Stages() == 0, "bad PAK wrote");
             File.WriteAllBytes(f.Pak, f.PakData);
             File.WriteAllBytes(f.Target, new byte[] { 8, 2, 3, 4 });

@@ -71,6 +71,10 @@ El código de salida 3 significa que el estado solicitado ya se cumple. El 0 ind
 
 ## Estabilidad del aplicador
 
+**Diagnóstico en desarrollo desde v1.0.11.** Si al comprobar o aplicar el parche base aparece «No se encuentra Packs/data.pak», comprueba que elegiste el `gbr.exe` de la instalación de Steam y que junto a él está la carpeta `Packs` con ese archivo. Si el mensaje indica que el contenido no coincide, revisa si usas otra edición o una copia modificada. En ambos casos el parche base se detiene antes de sustituir el ejecutable.
+
+**Pruebas sintéticas del 29/12/2026.** La [regresión de archivo ausente](../tests/SyncrashTests.cs) falló sobre `8dc4b54` y pasó con el cambio. En Linux pasaron dos veces 16 pruebas del motor, incluidas la ausencia de la carpeta, la incompatibilidad del contenido y el reintento tras liberar un bloqueo. Las dos compilaciones de la biblioteca de pruebas coincidieron en SHA256 (C# 5, referencias de .NET Framework 4.8, ejecución en .NET 8.0.8). La prueba adicional `UpgradeFailures` requiere WinForms y no pudo ejecutarse. Queda validar la suite completa con `tests/run.ps1` y comparar las compilaciones del aplicador en Windows.
+
 La búsqueda de Steam se ejecuta en segundo plano. Puedes elegir `gbr.exe` sin esperar y el resultado automático respeta tu selección. Una ventana cerrada descarta los resultados tardíos. Si falla el selector, se puede reintentar.
 
 Antes de sustituir `gbr.exe`, el aplicador comprueba de nuevo los hashes del archivo original, del temporal y de `Packs/data.pak`. Mantiene el PAK abierto para lectura hasta verificar el resultado. Si se detecta un cambio o bloqueo, consulta el mensaje antes de reintentar. Estas comprobaciones no impiden cambios externos después de cerrar los archivos.

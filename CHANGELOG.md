@@ -1,5 +1,9 @@
 # Historial de versiones
 
+## En desarrollo · 29 de diciembre de 2026
+
+- Al comprobar o aplicar el parche base, el [diagnóstico de la instalación](docs/FUNCIONAMIENTO.md#estabilidad-del-aplicador) distingue si falta `Packs/data.pak` o si su contenido es incompatible. La descarga v1.0.11 sigue sin cambios.
+
 ## v1.0.11 · Aplicador 1.0.11.0 · 27 de diciembre de 2026
 
 - Un solo [`Syncrash.exe`](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/latest/download/Syncrash.exe) para instalar o actualizar. Incorpora las [mejoras de pantalla](src/Screen/README.md#estabilidad-durante-el-juego) junto a las seis protecciones, la memoria ampliada y las voces. Desde v1.0.10, cierra el juego, deja marcada **Añadir pantalla adaptable** y pulsa **Aplicar parche**.

@@ -230,13 +230,23 @@ internal static class PatchEngine
         return target;
     }
 
+    private static FileStream OpenDataPak(string path)
+    {
+        try { return File.OpenRead(path); }
+        catch (IOException error)
+        {
+            if (!(error is FileNotFoundException) && !(error is DirectoryNotFoundException)) throw;
+            throw new InvalidOperationException("No se encuentra Packs/data.pak. Comprueba que has elegido el gbr.exe de la instalación de Steam. No se ha parcheado nada.", error);
+        }
+    }
+
     private static PatchStatus CheckCore(string target, PatchSpec spec, byte[] rawRecipe, Action gameClosed)
     {
         string pak = Path.Combine(Path.GetDirectoryName(target), "Packs", "data.pak");
         // AlreadyInstalled has no second check. Keep the validated PAK open until the decision.
-        using (var data = File.Exists(pak) ? File.OpenRead(pak) : null)
+        using (var data = OpenDataPak(pak))
         {
-            if (data == null || HashStream(data) != spec.PakHash)
+            if (HashStream(data) != spec.PakHash)
                 throw new InvalidOperationException("Packs/data.pak no coincide con Steam vanilla admitido. No se ha parcheado nada.");
             gameClosed();
             string current = HashFile(target);
