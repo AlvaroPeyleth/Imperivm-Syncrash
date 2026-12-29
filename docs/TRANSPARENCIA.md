@@ -1,4 +1,4 @@
-# Qué hace Syncrash Steam v1.0.11
+# Qué hace Syncrash Steam
 
 Syncrash aplica la protección de cierres y LAA al ejecutable de Imperivm Steam vanilla. Opcionalmente añade pantalla adaptable con suavizado GPU, manteniendo la resolución del escritorio. Puedes revisar el [código y las fuentes](SEGURIDAD.md).
 
@@ -7,6 +7,8 @@ Syncrash aplica la protección de cierres y LAA al ejecutable de Imperivm Steam 
 La [pantalla x86](../src/Screen/README.md#estabilidad-durante-el-juego) se incluye en el EXE. Al aplicar con la casilla marcada, v1.0.11 reconoce y actualiza las bibliotecas anteriores registradas. El ZIP de prueba manual se mantiene como histórico. No se adoptan archivos de una copia sin registro.
 
 ## Acceso a archivos
+
+En v1.0.12, [`--check-all`](FUNCIONAMIENTO.md#comprobar-las-protecciones) verifica primero la instalación admitida. Si es compatible, consulta la pantalla, el idioma, los paquetes de voces y los archivos registrados. No inicia Imperivm ni crea registros ni envía datos. La [ficha de entrega](ENTREGA_ACTUAL.md) identifica la compilación por versión, tamaño y SHA256.
 
 La interfaz busca la instalación Steam y permite elegir `gbr.exe`. No modifica el juego al abrirse. Al aplicar, comprueba EXE y PAK, exige juego cerrado, reconstruye y verifica el resultado antes de sustituir `gbr.exe`. Si el resultado exacto ya está instalado, no lo reescribe.
 

@@ -6,11 +6,13 @@ Empezamos por **Steam sin mods**, con los archivos identificados por sus hashes.
 
 ## Alcance actual
 
-La [v1.0.11](ENTREGA_ACTUAL.md) reúne protección de cierres, LAA, pantalla adaptable con suavizado y voces opcionales en tres idiomas. **Sigue siendo experimental.** Las dos opciones están marcadas por defecto y son desactivables. El juego se abre normalmente, también desde `gbr.exe`.
+Syncrash reúne protección de cierres, LAA, pantalla adaptable con suavizado y voces opcionales en tres idiomas. **Sigue siendo experimental.** Las dos opciones están marcadas por defecto y son desactivables. El juego se abre normalmente, también desde `gbr.exe`.
 
 La [guía del aplicador](FUNCIONAMIENTO.md#estabilidad-del-aplicador) explica cómo comprobar las seis protecciones y retomar una instalación interrumpida. Las partidas de 1.0.4 conservan su propio alcance. No se exigen análisis antivirus periódicos.
 
 ## Siguientes pasos de Steam
+
+Completar la [validación en Windows](PLAN_DE_EJECUCION.md#siguiente-paso) del diagnóstico y la recuperación de instalaciones de v1.0.12. La [ficha de entrega](ENTREGA_ACTUAL.md) separa las pruebas en Cloud de los resultados históricos de Windows.
 
 Validar la [pantalla integrada en v1.0.11](../src/Screen/README.md#estabilidad-durante-el-juego) durante partidas reales en varios equipos. Se ha comprobado la recuperación gráfica en Windows y se han reproducido ambas DLL desde sus fuentes. Queda medir el efecto en los cierres de Imperivm. Se mantienen las seis protecciones de partida y de menús de v1.0.10.
 

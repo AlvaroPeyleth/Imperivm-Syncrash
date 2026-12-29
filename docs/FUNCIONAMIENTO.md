@@ -1,6 +1,6 @@
 # Cómo funciona el parche
 
-**v1.0.11 · 27/12/2026.** La pantalla adaptable se actualiza al aplicar con su casilla marcada. Se conservan las seis protecciones del juego. [Estado, hashes y comprobaciones](ENTREGA_ACTUAL.md).
+**v1.0.12 · 29/12/2026.** El aplicador incorpora un diagnóstico conjunto y mejora la recuperación de pantalla y voces. Conserva las seis protecciones y la pantalla adaptable de v1.0.11. [Versiones, hashes y comprobaciones](ENTREGA_ACTUAL.md).
 
 ## La protección de cierres
 
@@ -65,17 +65,28 @@ En PowerShell, abre la carpeta de Syncrash, cierra el juego y sustituye la ruta 
 & .\Syncrash.exe --check-voices 'C:\Juegos\Imperivm\gbr.exe' | Out-Host
 ```
 
-`--check` comprueba la instalación Steam vanilla y muestra la cobertura del ejecutable por su hash verificado. El original indica 0/6. El estado completo indica 6/6 y memoria ampliada (LAA). Si faltan protecciones, la aplicación normal instala el conjunto completo. Las comprobaciones de pantalla y voces se hacen por separado. Un resultado 6/6 identifica el contenido del archivo y no predice la estabilidad de una partida.
+`--check` comprueba la instalación Steam vanilla y muestra la cobertura del ejecutable por su hash verificado. El original indica 0/6. El estado completo indica 6/6 y memoria ampliada (LAA). Si faltan protecciones, la aplicación normal instala el conjunto completo. Un resultado 6/6 identifica el contenido del archivo y no predice la estabilidad de una partida.
 
-El código de salida 3 significa que el estado solicitado ya se cumple. El 0 indica una comprobación aplicable o una operación realizada. El 1 señala un error y el 2 un uso incorrecto. El 4 indica que hay otra operación en curso. Espera a que termine antes de reintentar.
+### Comprobar toda la instalación con v1.0.12
+
+```powershell
+& .\Syncrash.exe --check-all 'C:\Juegos\Imperivm\gbr.exe' | Out-Host
+$LASTEXITCODE
+```
+
+Con el juego cerrado, esta consulta revisa las seis protecciones, la pantalla y las voces del idioma de `Settings.ini`. No inicia el juego ni cambia archivos. Omite las rutas personales y las huellas de los archivos. Si el ejecutable es desconocido, se detiene antes de abrir los paquetes. Si falla la comprobación de la base, se omiten las opciones.
+
+En una instalación compatible, se verifica `Packs/data.pak` una sola vez. El archivo permanece abierto y su huella también debe coincidir con el catálogo de voces. Si falla una opción, se informa de la otra salvo que haya una operación en curso. Si aparece el aviso de `winmm.dll` activo con dependencias ausentes, [repara o retira la pantalla](#recuperación-de-pantalla) antes de jugar.
+
+En las consultas, el código **3** indica que el estado solicitado ya se cumple. Para `--check-all` exige las seis protecciones, la pantalla actual y las voces verificadas. El **0** indica compatibilidad con cambios pendientes, incluso si dejaste una opción desmarcada a propósito. Si solo quieres comprobar el parche base, usa `--check`. El **1** señala un error y el **2** un uso incorrecto. El **4** indica que hay otra operación en curso. Espera a que termine antes de reintentar.
 
 ## Estabilidad del aplicador
 
-**Diagnóstico en desarrollo desde v1.0.11.** Si al comprobar o aplicar el parche base aparece «No se encuentra Packs/data.pak», comprueba que elegiste el `gbr.exe` de la instalación de Steam y que junto a él está la carpeta `Packs` con ese archivo. Si el mensaje indica que el contenido no coincide, revisa si usas otra edición o una copia modificada. En ambos casos el parche base se detiene antes de sustituir el ejecutable.
+**Diagnóstico de v1.0.12.** Si al comprobar o aplicar el parche base aparece «No se encuentra Packs/data.pak», comprueba que elegiste el `gbr.exe` de la instalación de Steam y que junto a él está la carpeta `Packs` con ese archivo. Si el mensaje indica que el contenido no coincide, revisa si usas otra edición o una copia modificada. En ambos casos el parche base se detiene antes de sustituir el ejecutable.
 
-**Pruebas sintéticas del 29/12/2026.** La [regresión de archivo ausente](../tests/SyncrashTests.cs) falló sobre `8dc4b54` y pasó con el cambio. En Linux pasaron dos veces 16 pruebas del motor, incluidas la ausencia de la carpeta, la incompatibilidad del contenido y el reintento tras liberar un bloqueo. Las dos compilaciones de la biblioteca de pruebas coincidieron en SHA256 (C# 5, referencias de .NET Framework 4.8, ejecución en .NET 8.0.8). En esa primera ejecución faltaba WinForms para `UpgradeFailures`. La prueba pasó después con Mono. Queda validar la suite completa con `tests/run.ps1` y comparar las compilaciones del aplicador en Windows.
+**Pruebas sintéticas del 29/12/2026.** La [regresión de archivo ausente](../tests/SyncrashTests.cs) falló sobre `8dc4b54` y pasó con el cambio. En Linux pasaron dos veces 16 pruebas del motor, incluidas la ausencia de la carpeta, la incompatibilidad del contenido y el reintento tras liberar un bloqueo. Las dos compilaciones de la biblioteca de pruebas coincidieron en SHA256 (C# 5, referencias de .NET Framework 4.8, ejecución en .NET 8.0.8). En esa primera ejecución faltaba WinForms para `UpgradeFailures`. La prueba pasó después con Mono. La [ficha de verificación](ENTREGA_ACTUAL.md) recoge los resultados posteriores en Cloud y las comprobaciones que requieren Windows nativo.
 
-**Ventana en desarrollo · 29/12/2026.** Mientras se aplica el parche, los selectores de archivo y los enlaces al proyecto y a la exportación quedan desactivados. «Qué cambia» sigue disponible. El estado muestra literalmente los signos `&` y los errores al abrir el navegador usan el color de aviso. Si la ventana se destruye al mostrar el mensaje inicial, la operación no arranca.
+**Ventana de v1.0.12.** Mientras se aplica el parche, los selectores de archivo y los enlaces al proyecto y a la exportación quedan desactivados. «Qué cambia» sigue disponible. El estado muestra literalmente los signos `&` y los errores al abrir el navegador usan el color de aviso. Si la ventana se destruye al mostrar el mensaje inicial, la operación no arranca.
 
 En Linux con Mono 6.12 y Xvfb se reprodujeron la apertura del selector durante la aplicación y el inicio tras destruir la ventana. Con el cambio pasaron cinco pruebas de ventana oculta, `UpgradeFailures` y `PermissionMessages`. Falta comprobar los diálogos y el navegador en Windows.
 
@@ -85,7 +96,7 @@ Antes de sustituir `gbr.exe`, el aplicador comprueba de nuevo los hashes del arc
 
 **Detección de Steam.** La ventana y `--detect-only` recorren las bibliotecas enlazadas, incluidas las listas antiguas con rutas numeradas. Cada biblioteca se consulta una sola vez. Si una lista o manifiesto está bloqueado, resulta inaccesible o supera los 8 MiB, se omite ese archivo y la búsqueda continúa.
 
-**Detección en desarrollo · 29/12/2026.** En los manifiestos con bloques, solo cuentan `appid` e `installdir` directamente bajo `AppState`. En `LibraryFolders` se leen las entradas numeradas y sus rutas directas. Se conservan las listas antiguas y los pares planos. Los tres casos con datos engañosos en `UserConfig` y `apps` fallaron antes de la corrección. Después pasaron las ocho [pruebas de detección](../tests/SyncrashTests.cs) con bibliotecas sintéticas en Linux y .NET 8. Queda comprobar la detección en Windows.
+**Detección en v1.0.12.** En los manifiestos con bloques, solo cuentan `appid` e `installdir` directamente bajo `AppState`. En `LibraryFolders` se leen las entradas numeradas y sus rutas directas. Se conservan las listas antiguas y los pares planos. Los tres casos con datos engañosos en `UserConfig` y `apps` fallaron antes de la corrección. Después pasaron las ocho [pruebas de detección](../tests/SyncrashTests.cs) con bibliotecas sintéticas en Linux y .NET 8. Queda comprobar la detección en Windows.
 
 Se da prioridad a la carpeta del manifiesto de Imperivm. Si indica otro juego, falta el ejecutable o el nombre no es válido, se prueba la carpeta habitual. La detección automática omite los enlaces en `common`, la carpeta del juego y `gbr.exe`. Si no encuentra tu instalación, usa **Elegir…**. Encontrar una ruta no demuestra que la edición sea compatible. Al aplicar se siguen comprobando los mismos archivos y hashes.
 
@@ -103,7 +114,7 @@ Antes de añadir o retirar cada archivo, Syncrash guarda en el registro una lín
 
 Si el archivo ha cambiado, si reaparece sin una operación registrada o si falta el identificador que permitiría reconocerlo, Syncrash se detiene y lo conserva. Comprueba su procedencia y guárdalo aparte antes de reintentar.
 
-**Recuperación en desarrollo · 29/12/2026.** Al reparar, actualizar o retirar, Syncrash quita del registro los componentes ausentes antes de leer el resto o aplicar el parche base. Si la operación falla y alguien coloca allí una copia idéntica, se conserva. Esto incluye los registros completos y parciales reconocidos. Si el registro está bloqueado, hay que liberarlo y reintentar antes de añadir otros archivos. Una sustitución idéntica en una ruta que seguía confirmada es indistinguible. La consulta `--check-screen` respeta el bloqueo de pantalla y mantiene intacto el registro.
+**Recuperación en v1.0.12.** Al reparar, actualizar o retirar, Syncrash quita del registro los componentes ausentes antes de leer el resto o aplicar el parche base. Si la operación falla y alguien coloca allí una copia idéntica, se conserva. Esto incluye los registros completos y parciales reconocidos. Si el registro está bloqueado, hay que liberarlo y reintentar antes de añadir otros archivos. Una sustitución idéntica en una ruta que seguía confirmada es indistinguible. La consulta `--check-screen` respeta el bloqueo de pantalla y mantiene intacto el registro.
 
 Las tres [regresiones de pantalla](../tests/ScreenCompatibilityTests.cs) fallaron sobre `1f1654b` y pasaron con la corrección. Pasaron los 26 casos sintéticos de pantalla con Wine 10 y Wine Mono en Linux, incluidos los de identidad de archivo. Queda repetirlos en Windows nativo y comprobar la actualización con el paquete anterior.
 
@@ -113,11 +124,11 @@ En v1.0.9 una interrupción puede dejar registradas rutas en las que Syncrash a�
 
 Desde v1.0.10, `.syncrash-voices/manifest.json` guarda qué WAV se han confirmado. El registro pendiente v3 vincula cada marca al orden, la ruta y el contenido del catálogo. Se marca un archivo después de escribirlo y se retira la marca antes de borrarlo. Si cambia el registro, la operación se detiene. Los archivos de solo lectura que habría que modificar y las carpetas bloqueadas por archivos se detectan antes del parche base.
 
-**Reparación en desarrollo · 29/12/2026.** Si al aplicar o retirar falta un WAV registrado, Syncrash guarda su ausencia antes de leer el resto de las grabaciones o aplicar el parche base. Si la operación falla y alguien coloca allí un archivo idéntico, la retirada lo conserva. Reinstalar un idioma que necesita esa ruta se detiene hasta que revises el archivo y lo guardes aparte. La consulta `--check-voices` no crea carpetas ni actualiza el registro. Si el registro no se puede escribir, resuelve el bloqueo antes de añadir otros WAV.
+**Reparación en v1.0.12.** Si al aplicar o retirar falta un WAV registrado, Syncrash guarda su ausencia antes de leer el resto de las grabaciones o aplicar el parche base. Si la operación falla y alguien coloca allí un archivo idéntico, la retirada lo conserva. Reinstalar un idioma que necesita esa ruta se detiene hasta que revises el archivo y lo guardes aparte. Las consultas `--check-voices` y `--check-all` mantienen intacto el registro y no crean carpetas. Las rutas relativas de voz rechazan los dos puntos incluso en sistemas donde se permiten en un nombre de archivo. Si el registro no se puede escribir, resuelve el bloqueo antes de añadir otros WAV.
 
 Las tres [regresiones de voces](../tests/VoiceCompatibilityTests.cs) reprodujeron el borrado en el motor anterior. Con el cambio pasaron 23 pruebas de voces en Linux con Mono, incluida la instalación en español y posterior retirada tras perder una voz exclusiva del inglés. Se comprobaron también 42 combinaciones de ausencias, estados y reintentos con .NET 8. Queda validar los bloqueos de borrado en Windows.
 
-**Archivos necesarios para las voces · en desarrollo, 29/12/2026.** Al aplicar con voces o usar `--check-voices`, si falta `Settings.ini`, elige el idioma en el juego y ciérralo antes de reintentar. Si falta `Packs/data.pak`, comprueba que seleccionaste el ejecutable de la instalación de Steam. Para un PAK ausente en `local/`, comprueba que está instalado el idioma indicado. Los avisos de archivo ausente se distinguen de los de bloqueo y contenido incompatible.
+**Archivos necesarios para las voces en v1.0.12.** Al aplicar con voces o usar `--check-voices`, si falta `Settings.ini`, elige el idioma en el juego y ciérralo antes de reintentar. Si falta `Packs/data.pak`, comprueba que seleccionaste el ejecutable de la instalación de Steam. Para un PAK ausente en `local/`, comprueba que está instalado el idioma indicado. Los avisos de archivo ausente se distinguen de los de bloqueo y contenido incompatible.
 
 En Linux con Mono, las dos regresiones de archivos ausentes fallaron antes del cambio. Después pasaron 26 métodos de voces, incluida la retirada sin `Settings.ini` y la comprobación de bloqueos de lectura. Queda verificar los permisos de Windows.
 

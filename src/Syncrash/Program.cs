@@ -38,6 +38,9 @@ internal static class Syncrash
             catch (PatchBusyException error) { Console.Error.WriteLine(error.Message); return 4; }
             catch (Exception error) { Console.Error.WriteLine(error.Message); return 1; }
         }
+        if (args.Length == 2 && args[0] == "--check-all" && !string.IsNullOrWhiteSpace(args[1]))
+            return CheckAll(args[1], PatchEngine.WithCheckedGame<int>, ScreenCompatibility.CheckGame,
+                VoiceCompatibility.CheckGame, Console.Out, Console.Error);
         if (args.Length == 1 && args[0] == "--detect-only")
         {
             try
@@ -110,10 +113,83 @@ internal static class Syncrash
             catch (PatchBusyException error) { Console.Error.WriteLine(error.Message); return 4; }
             catch (Exception error) { Console.Error.WriteLine(error.Message); return 1; }
         }
-        Console.Error.WriteLine("Uso: Syncrash.exe [--detect-only | --check <gbr.exe> | --apply <gbr.exe> | --apply-with-screen <gbr.exe> | --apply-with-smoothing <gbr.exe> | --apply-with-voices <gbr.exe> | --apply-all <gbr.exe> | --check-screen <gbr.exe> | --remove-screen <gbr.exe> | --check-voices <gbr.exe> | --apply-voices <gbr.exe> | --remove-voices <gbr.exe> | --export-screen-sources <nuevo.zip>]. --apply instala solo memoria y cierres; --apply-all incluye pantalla con suavizado y voces. --test ya no aplica el parche.");
+        Console.Error.WriteLine("Uso: Syncrash.exe [--detect-only | --check <gbr.exe> | --check-all <gbr.exe> | --apply <gbr.exe> | --apply-with-screen <gbr.exe> | --apply-with-smoothing <gbr.exe> | --apply-with-voices <gbr.exe> | --apply-all <gbr.exe> | --check-screen <gbr.exe> | --remove-screen <gbr.exe> | --check-voices <gbr.exe> | --apply-voices <gbr.exe> | --remove-voices <gbr.exe> | --export-screen-sources <nuevo.zip>]. --apply instala solo memoria y cierres; --apply-all incluye pantalla con suavizado y voces. --test ya no aplica el parche.");
         Console.Error.WriteLine("Protección de salida de sala y emparejamiento: --check-menu-guard <gbr.exe> | --apply-menu-guard <gbr.exe> | --remove-menu-guard <gbr.exe>. Requiere los hashes exactos admitidos de Syncrash con LAA y Steam vanilla o Community v12. La aplicación normal en Steam vanilla incluye esta protección.");
         Console.Error.WriteLine("Protección de maldición: --check-curse-guard <gbr.exe> | --apply-curse-guard <gbr.exe> | --remove-curse-guard <gbr.exe>. Requiere Syncrash con LAA ya instalado y los hashes admitidos. La aplicación normal en Steam vanilla incluye esta protección y la reinstala si se retira.");
         return 2;
+    }
+
+    internal delegate int CheckInstallation(string path, Func<PatchStatus, string, string, int> inspect);
+    internal delegate string CheckOption<T>(string path, T verified, out bool complete);
+
+    internal static int CheckAll(string path, CheckInstallation check, CheckOption<PatchStatus> screen,
+        CheckOption<string> voices, TextWriter output, TextWriter errors)
+    {
+        try
+        {
+            return check(path, delegate(PatchStatus status, string hash, string dataHash) {
+                output.WriteLine(PatchEngine.DescribeProtection(hash));
+                // Keep both diagnostics available after an individual error, but stop if busy.
+                int display = CheckComponent("Pantalla", path, status, screen, output, errors);
+                int audio = CheckComponent("Voces", path, dataHash, voices, output, errors);
+                if (display == 1 || audio == 1) return 1;
+                bool complete = status == PatchStatus.AlreadyInstalled && display == 3 && audio == 3;
+                output.WriteLine(complete ? "Protecciones, pantalla y voces verificadas. No necesitas aplicar cambios." :
+                    "Hay elementos pendientes. Con el juego cerrado, elige en Syncrash las opciones que quieras aplicar.");
+                return complete ? 3 : 0;
+            });
+        }
+        catch (PatchBusyException error) { errors.WriteLine(error.Message); return 4; }
+        catch (Exception error)
+        {
+            errors.WriteLine("Instalación: " + InstallationError(error) + " No se han comprobado pantalla ni voces.");
+            return 1;
+        }
+    }
+
+    // System exceptions and file conflicts can include private paths. Only print fixed advice.
+    private static string InstallationError(Exception error)
+    {
+        if (error is FileNotFoundException || error is ArgumentException)
+            return "Selecciona el gbr.exe de Imperivm en Steam.";
+        if (error is InvalidOperationException)
+        {
+            if (error.Message.StartsWith("gbr.exe no coincide", StringComparison.Ordinal))
+                return "gbr.exe no es compatible. Comprueba los archivos del juego en Steam.";
+            if (error.Message.StartsWith("Packs/data.pak no coincide", StringComparison.Ordinal))
+                return "Packs/data.pak no coincide con la versión de Steam admitida. Verifica los archivos en Steam.";
+            if (error.Message.StartsWith("No se encuentra Packs/data.pak", StringComparison.Ordinal))
+                return "Falta Packs/data.pak. Revisa la carpeta del juego en Steam.";
+            if (error.Message.Contains("Imperivm"))
+                return "Comprueba que Imperivm está cerrado y vuelve a intentarlo.";
+        }
+        if (error is InvalidDataException)
+            return "No se pudo validar el parche. Comprueba la copia de Syncrash y los archivos de Steam.";
+        return "No se pudo comprobar el juego. Revisa el acceso a gbr.exe y Packs/data.pak e inténtalo de nuevo.";
+    }
+
+    private static int CheckComponent<T>(string name, string path, T verified, CheckOption<T> check,
+        TextWriter output, TextWriter errors)
+    {
+        bool complete;
+        string detail;
+        try { detail = check(path, verified, out complete); }
+        catch (PatchBusyException) { throw; }
+        catch (Exception error)
+        {
+            string advice = name == "Pantalla" ?
+                "Revisa el registro y los archivos de pantalla antes de abrir el juego." :
+                "Revisa el idioma de Settings.ini, el PAK de idioma y los archivos de voces.";
+            if (error is UnauthorizedAccessException) advice = "Comprueba los permisos de lectura.";
+            else if (error is InvalidOperationException && error.Message.StartsWith("No se encuentra Settings.ini.", StringComparison.Ordinal))
+                advice = "Falta Settings.ini. Elige el idioma en el juego y ciérralo antes de reintentar.";
+            else if (error is InvalidOperationException && error.Message.StartsWith("No se encuentra local/", StringComparison.Ordinal))
+                advice = "Falta el PAK de idioma en local/. Comprueba que el idioma seleccionado está instalado.";
+            errors.WriteLine(name + ": no se pudo verificar. " + advice);
+            return 1;
+        }
+        output.WriteLine(detail);
+        return complete ? 3 : 0;
     }
 
     internal static string GuardResult(string command, PatchStatus state)

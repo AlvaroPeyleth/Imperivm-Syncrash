@@ -61,6 +61,10 @@ internal static partial class SyncrashTests
         Run("guard output distinguishes repeated removals and applications", GuardMessages);
         Run("curse guard commands reject unknown inputs without writes", CurseGuardRejection);
         Run("CLI redirected streams without console", CliRedirected);
+        Run("combined check reports compatible, installed and partial states without writes", CheckAllStates);
+        Run("combined check isolates optional errors and respects validated game data", CheckAllErrors);
+        Run("combined check reports an occupied installation and permits retry", CheckAllBusy);
+        Run("combined CLI rejects bad inputs without disclosing paths or hashes", CheckAllCli);
         Run("embedded MIT license preserves the text and release line endings", EmbeddedLicense);
         Run("screen install, idempotence and removal preserve game files", ScreenLifecycle);
         Run("screen repairs and removals forget gaps before the base patch", ScreenMissingBeforeBase);
@@ -879,7 +883,15 @@ internal static partial class SyncrashTests
 
     private static void CliRedirected()
     {
-        var start = new ProcessStartInfo(appPath, "--apply") {
+        string output, error;
+        int code = Redirected("--apply", out output, out error);
+        Assert(code == 2 && output == "" && error.StartsWith("Uso: Syncrash.exe"),
+            "redirected CLI failed or unexpected encoding");
+    }
+
+    private static int Redirected(string arguments, out string stdout, out string stderr)
+    {
+        var start = new ProcessStartInfo(appPath, arguments) {
             UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardOutput = true, RedirectStandardError = true,
             StandardOutputEncoding = new UTF8Encoding(false, true),
@@ -890,8 +902,9 @@ internal static partial class SyncrashTests
             Task<string> output = child.StandardOutput.ReadToEndAsync();
             Task<string> error = child.StandardError.ReadToEndAsync();
             if (!child.WaitForExit(10000)) { child.Kill(); throw new Exception("redirected CLI timed out"); }
-            Assert(child.ExitCode == 2 && output.Result == "" && error.Result.StartsWith("Uso: Syncrash.exe"),
-                "redirected CLI failed or unexpected encoding");
+            stdout = output.Result;
+            stderr = error.Result;
+            return child.ExitCode;
         }
     }
 

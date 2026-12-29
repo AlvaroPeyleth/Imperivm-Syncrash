@@ -508,6 +508,25 @@ internal static partial class SyncrashTests
         }
     }
 
+    private static byte[] VoicePakBytes(VoiceLanguage lang)
+    {
+        using (var mem = new MemoryStream())
+        using (var writer = new BinaryWriter(mem))
+        {
+            byte[] header = new byte[40]; Array.Copy(Encoding.ASCII.GetBytes("HMMSYS PackFile\n\x1a"), header, 17);
+            Array.Copy(BitConverter.GetBytes((uint)lang.Files.Count), 0, header, 32, 4); writer.Write(header);
+            int offset = 40;
+            foreach (var file in lang.Files) offset += 10 + file.Source.Length;
+            foreach (var file in lang.Files)
+            {
+                writer.Write((byte)file.Source.Length); writer.Write((byte)0); writer.Write(Encoding.ASCII.GetBytes(file.Source));
+                writer.Write((uint)offset); writer.Write((uint)file.Size); offset += file.Size;
+            }
+            foreach (var file in lang.Files) writer.Write(file.Data);
+            return mem.ToArray();
+        }
+    }
+
     private static void VoicePakValidation()
     {
         using (var f = new Fixture())
@@ -515,22 +534,7 @@ internal static partial class SyncrashTests
             var c = VoiceFixture(); var lang = c.Languages[0];
             Directory.CreateDirectory(Path.Combine(f.Root, "local"));
             string pak = Path.Combine(f.Root, "local/spanish.pak");
-            byte[] bytes;
-            using (var mem = new MemoryStream())
-            using (var writer = new BinaryWriter(mem))
-            {
-                byte[] header = new byte[40]; Array.Copy(Encoding.ASCII.GetBytes("HMMSYS PackFile\n\x1a"), header, 17);
-                Array.Copy(BitConverter.GetBytes((uint)lang.Files.Count), 0, header, 32, 4); writer.Write(header);
-                int offset = 40;
-                foreach (var file in lang.Files) offset += 10 + file.Source.Length;
-                foreach (var file in lang.Files)
-                {
-                    writer.Write((byte)file.Source.Length); writer.Write((byte)0); writer.Write(Encoding.ASCII.GetBytes(file.Source));
-                    writer.Write((uint)offset); writer.Write((uint)file.Size); offset += file.Size;
-                }
-                foreach (var file in lang.Files) writer.Write(file.Data);
-                bytes = mem.ToArray();
-            }
+            byte[] bytes = VoicePakBytes(lang);
             File.WriteAllBytes(pak, bytes); lang.PakHash = PatchEngine.HashBytes(bytes);
             VoiceCompatibility.LoadAudio(f.Root, lang, PatchEngine.HashBytes(f.PakData));
             lang.Files[0].Data = new byte[] { 7 };

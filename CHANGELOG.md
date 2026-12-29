@@ -1,17 +1,19 @@
 # Historial de versiones
 
-## En desarrollo · 29 de diciembre de 2026
+## v1.0.12 · Aplicador 1.0.12.0 · 29 de diciembre de 2026
 
+- [Comprobación de la instalación](docs/FUNCIONAMIENTO.md#comprobar-las-protecciones). `--check-all` muestra en una consulta de solo lectura el estado de las seis protecciones, la pantalla y las voces. Indica qué revisar sin mostrar rutas personales ni hashes.
 - Al [reparar, actualizar o retirar la pantalla](docs/FUNCIONAMIENTO.md#recuperación-de-pantalla), Syncrash deja de atribuirse los componentes ausentes antes de aplicar el parche base. Si la operación falla, se conserva una copia ajena que aparezca después, aunque sea idéntica.
 - Al [comprobar o reparar voces](docs/FUNCIONAMIENTO.md#recuperación-de-voces), el aviso identifica el archivo que falta y explica cómo recuperarlo.
 - La [recuperación de voces](docs/FUNCIONAMIENTO.md#recuperación-de-voces) deja de atribuirse los WAV ausentes al reparar, incluso si falla el parche base o hay otra voz bloqueada. Así se conserva una copia ajena idéntica colocada después.
 - La [detección de Steam](docs/FUNCIONAMIENTO.md#estabilidad-del-aplicador) ignora los datos de usuario y de otras aplicaciones que podían ocultar la copia correcta de Imperivm.
 - La [ventana](docs/FUNCIONAMIENTO.md#estabilidad-del-aplicador) protege el resultado del parche frente a acciones simultáneas y cancela el inicio si la ventana ya se ha cerrado.
-- Al comprobar o aplicar el parche base, el [diagnóstico de la instalación](docs/FUNCIONAMIENTO.md#estabilidad-del-aplicador) distingue si falta `Packs/data.pak` o si su contenido es incompatible. La descarga v1.0.11 sigue sin cambios.
+- Al comprobar o aplicar el parche base, el [diagnóstico de la instalación](docs/FUNCIONAMIENTO.md#estabilidad-del-aplicador) distingue si falta `Packs/data.pak` o si su contenido es incompatible.
+- Se conservan las seis protecciones, las recetas y los componentes gráficos de v1.0.11. Consulta la [ficha de verificación](docs/ENTREGA_ACTUAL.md) para identificar cada EXE, las pruebas realizadas y la versión publicada.
 
 ## v1.0.11 · Aplicador 1.0.11.0 · 27 de diciembre de 2026
 
-- Un solo [`Syncrash.exe`](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/latest/download/Syncrash.exe) para instalar o actualizar. Incorpora las [mejoras de pantalla](src/Screen/README.md#estabilidad-durante-el-juego) junto a las seis protecciones, la memoria ampliada y las voces. Desde v1.0.10, cierra el juego, deja marcada **Añadir pantalla adaptable** y pulsa **Aplicar parche**.
+- Un solo [`Syncrash.exe` de v1.0.11](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/tag/v1.0.11) para instalar o actualizar. Incorpora las [mejoras de pantalla](src/Screen/README.md#estabilidad-durante-el-juego) junto a las seis protecciones, la memoria ampliada y las voces. Desde v1.0.10, cierra el juego, deja marcada **Añadir pantalla adaptable** y pulsa **Aplicar parche**.
 - El [registro de pantalla](docs/FUNCIONAMIENTO.md#recuperación-de-pantalla) permite actualizar o retirar los componentes anteriores y conservar los que coinciden. Si se interrumpe el cambio de un archivo, el aplicador comprueba su identidad y contenido al reanudarlo. Respeta las copias ajenas o modificadas.
 - Se evita el cierre al fallar la detección del monitor y se mejora la recuperación gráfica tras cambios de ventana o fallos de Direct3D. Las fuentes exportables incluyen los cambios nativos, sus pruebas, licencias e instrucciones de reconstrucción. Las recetas de `gbr.exe` mantienen su contenido. [Pruebas, hash y límites de la entrega](docs/ENTREGA_ACTUAL.md).
 

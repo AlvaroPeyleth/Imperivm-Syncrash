@@ -1,8 +1,44 @@
 # Syncrash · Ficha de entrega
 
-## Entrega actual · v1.0.11 · 27/12/2026
+[GitHub Releases](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases) marca la última versión publicada. El botón de la [portada](../README.md) descarga su EXE. Para identificar tu archivo antes de abrirlo, ejecuta estas órdenes en su carpeta y compara los resultados con la ficha de la versión correspondiente.
 
-**[Descargar Syncrash.exe · Última versión](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/latest/download/Syncrash.exe)** · [Código de la compilación](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/commit/16216404bf07d9a8e07d91a7f7fb817fb0887ffe) · [Notas de v1.0.11](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/tag/v1.0.11)
+```powershell
+(Get-Item -LiteralPath .\Syncrash.exe).VersionInfo.FileVersion
+(Get-Item -LiteralPath .\Syncrash.exe).Length
+(Get-FileHash -Algorithm SHA256 -LiteralPath .\Syncrash.exe).Hash
+```
+
+## v1.0.12 · 29/12/2026
+
+| Dato | Valor |
+| --- | --- |
+| Aplicador completo | 1.0.12.0 · informativa 1.0.12 · `Syncrash.exe` |
+| Tamaño | 18.766.848 bytes |
+| SHA256 del EXE | `3be8145d9a690087718c229b707e42c4ea392dad9067b55464887c147b5ac329` |
+| SHA256 previsto de `gbr.exe` con seis protecciones y LAA | `f34b4684bf65eab26fa7e6f65ec5ffd196846d7fb4f0c0501a620cf9f280db04` |
+
+El aplicador añade [`--check-all`](FUNCIONAMIENTO.md#comprobar-las-protecciones) y mejora la detección de Steam, los avisos de la ventana y la recuperación de [pantalla](FUNCIONAMIENTO.md#recuperación-de-pantalla) y [voces](FUNCIONAMIENTO.md#recuperación-de-voces). El hash previsto del juego procede de la receta, que se conserva intacta.
+
+### Verificación en Cloud · Linux
+
+Se comprobó el tamaño y el SHA256 del EXE publicado de v1.0.11 y se extrajeron sus siete recursos de pantalla con PEReader, sin ejecutar la descarga. El ZIP de fuentes generado en Linux difería en los metadatos de plataforma. Se reutilizó el ZIP original sin recomprimirlo tras cotejar sus 22 entradas y los 27 archivos que valida el proyecto. Así se reprodujo byte por byte el EXE de v1.0.11 desde `1621640`.
+
+Con el mismo procedimiento, dos compilaciones completas de v1.0.12 dieron el archivo de la tabla. Se usaron PowerShell 7.6.5, SDK 8.0.400, Roslyn 4.11, C# 5 y referencias de .NET Framework 4.8. Se comprobaron la versión, el manifiesto, las dependencias y los 30 recursos incrustados, idénticos a los de v1.0.11. La exportación reprodujo el ZIP original, SHA256 `f07daee5403213fc0f29bc3e4fa3b64728fbe8afa05c3fe26b0e99b429d36d7a`.
+
+| Pruebas sintéticas | Resultado del 29/12/2026 |
+| --- | --- |
+| Wine 10, Wine Mono y Xvfb | El arnés se detuvo tras 33 aciertos. Ejecutando los métodos por separado pasaron 103 de 105, incluidos los 26 de pantalla y los cuatro del [diagnóstico conjunto](../tests/CheckAllTests.cs). |
+| Mono 6.12 y Xvfb | Pasaron 72 de 72 casos del perfil portable y 11 de 11 de la variante sin pantalla. Nueve llamadas adicionales a la CLI conservaron los archivos ajenos y sus fechas. |
+
+**Contraste con v1.0.11.** Los dos fallos de Wine se reprodujeron con las pruebas de la etiqueta `d89c36b` y la reproducción exacta de su EXE. En `WindowResources`, el icono liberado devolvió un identificador nulo. La prueba exige `ObjectDisposedException`. En `VoiceJunctionAndRace`, `mklink /J` falló al crear la unión de prueba.
+
+En dos controles adicionales bajo Mono de Linux, ambas versiones fallaron al cargar el ICO y al excluir una segunda operación de voces en el mismo proceso. Este último caso pasó en Wine. En Mono, la prueba de nombres de voz con dos puntos falló en v1.0.11 y pasó en v1.0.12 al validar esa restricción de Windows de forma explícita.
+
+**Límites.** Los perfiles se solapan. No se ejecutó el juego ni se usaron archivos de jugadores. Falta [contrastar en Windows nativo](PLAN_DE_EJECUCION.md#siguiente-paso) el EXE, las pruebas completas y la actualización opcional desde las DLL anteriores. Las pruebas de Windows que siguen corresponden a sus respectivas versiones.
+
+## Histórico · v1.0.11 · 27/12/2026
+
+[Código de la compilación](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/commit/16216404bf07d9a8e07d91a7f7fb817fb0887ffe) · [Archivos y notas de v1.0.11](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/releases/tag/v1.0.11)
 
 El EXE incluye las seis protecciones, la ampliación de memoria, la [pantalla adaptable](../src/Screen/README.md#estabilidad-durante-el-juego) y la reparación de voces. Para instalar o actualizar en **Steam sin mods**, cierra el juego, abre `Syncrash.exe`, deja marcada **Añadir pantalla adaptable** y pulsa **Aplicar parche**. Si usabas v1.0.10, puedes actualizar directamente. [Recuperación y retirada](FUNCIONAMIENTO.md#recuperación-de-pantalla).
 
@@ -14,12 +50,6 @@ El EXE incluye las seis protecciones, la ampliación de memoria, la [pantalla ad
 | SHA256 de `gbr.exe` con seis protecciones y LAA | `f34b4684bf65eab26fa7e6f65ec5ffd196846d7fb4f0c0501a620cf9f280db04` |
 
 **Publicación verificada.** La etiqueta `v1.0.11` apunta a [`d89c36b`](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/commit/d89c36b8356d4bcbbd61043fed8eed3d807abcb7). Desde la compilación probada únicamente cambiaron la portada, el historial y esta ficha. `Syncrash.exe` es el único archivo adjunto. Se [compararon sin iniciar sesión](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52028022347/job/160867481508) el archivo de la versión y el del enlace permanente de la portada. Ambos coincidieron byte por byte con el ejecutable comprobado. Las licencias y las fuentes de pantalla están integradas.
-
-Para comprobar la descarga, abre PowerShell en la carpeta donde guardaste el archivo. Compara el resultado con el SHA256 del EXE de la tabla.
-
-```powershell
-(Get-FileHash -Algorithm SHA256 -LiteralPath .\Syncrash.exe).Hash
-```
 
 **Pruebas en Windows.** La [compilación completa](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52027431818/job/160865589593) superó 88 pruebas automáticas y la [base](https://github.com/AlvaroPeyleth/Imperivm-Syncrash/actions/runs/52027431818) superó 87. Se probaron los 80 registros de pantalla admitidos, 32 interrupciones durante la instalación o retirada y 16 actualizaciones con los componentes gráficos de v1.0.10. Se comprobaron los dos perfiles y el rechazo de archivos sustituidos, incluso con contenido idéntico durante una operación pendiente.
 

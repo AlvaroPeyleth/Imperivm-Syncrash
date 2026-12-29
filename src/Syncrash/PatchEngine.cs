@@ -89,6 +89,31 @@ internal static class PatchEngine
         return status;
     }
 
+    // Keep the validated PAK open for all parts of one read-only diagnosis.
+    internal static T WithCheckedGame<T>(string path, Func<PatchStatus, string, string, T> inspect)
+    {
+        return WithCheckedGame(path, null, null, RequireGameClosed, inspect);
+    }
+
+    internal static T WithCheckedGame<T>(string path, PatchSpec spec, byte[] rawRecipe, Action gameClosed,
+        Func<PatchStatus, string, string, T> inspect)
+    {
+        string target = TargetPath(path);
+        using (var mutex = new Mutex(false, MutexName(target)))
+        {
+            Acquire(mutex);
+            try
+            {
+                string hash = HashFile(target);
+                if (spec == null) spec = SelectGameSpec(hash);
+                // Reject unrelated executables before opening any game data.
+                RequireKnownExecutable(hash, spec);
+                return CheckCore(target, spec, rawRecipe ?? LoadEmbeddedRecipe(spec), gameClosed, inspect);
+            }
+            finally { mutex.ReleaseMutex(); }
+        }
+    }
+
     // Report the state that actually passed CheckCore, including partial RC1 installations.
     internal static string DescribeProtection(string verifiedHash)
     {
@@ -240,7 +265,19 @@ internal static class PatchEngine
         }
     }
 
+    private static void RequireKnownExecutable(string hash, PatchSpec spec)
+    {
+        if (hash != spec.SourceHash && hash != spec.ResultHash)
+            throw new InvalidOperationException("gbr.exe no coincide con el Steam original, Syncrash anterior o el resultado admitido. No se ha parcheado nada.");
+    }
+
     private static PatchStatus CheckCore(string target, PatchSpec spec, byte[] rawRecipe, Action gameClosed)
+    {
+        return CheckCore(target, spec, rawRecipe, gameClosed, (status, hash, pakHash) => status);
+    }
+
+    private static T CheckCore<T>(string target, PatchSpec spec, byte[] rawRecipe, Action gameClosed,
+        Func<PatchStatus, string, string, T> inspect)
     {
         string pak = Path.Combine(Path.GetDirectoryName(target), "Packs", "data.pak");
         // AlreadyInstalled has no second check. Keep the validated PAK open until the decision.
@@ -250,13 +287,13 @@ internal static class PatchEngine
                 throw new InvalidOperationException("Packs/data.pak no coincide con Steam vanilla admitido. No se ha parcheado nada.");
             gameClosed();
             string current = HashFile(target);
-            if (current != spec.SourceHash && current != spec.ResultHash)
-                throw new InvalidOperationException("gbr.exe no coincide con el Steam original, Syncrash anterior o el resultado admitido. No se ha parcheado nada.");
+            RequireKnownExecutable(current, spec);
             Recipe recipe = ReadRecipe(rawRecipe, spec);
             if (current == spec.SourceHash)
                 BuildImage(File.ReadAllBytes(target), recipe, spec);
-            return current == spec.ResultHash ? PatchStatus.AlreadyInstalled :
+            PatchStatus status = current == spec.ResultHash ? PatchStatus.AlreadyInstalled :
                 spec.IsUpgrade ? PatchStatus.UpgradeAdmitted : PatchStatus.OriginalAdmitted;
+            return inspect(status, current, spec.PakHash);
         }
     }
 
@@ -283,6 +320,14 @@ internal static class PatchEngine
         return "No se pudo confirmar el estado de gbr.exe. Compruébalo y, si es necesario, restaura los archivos con Steam.";
     }
 
+    private static void Acquire(Mutex mutex)
+    {
+        bool acquired;
+        try { acquired = mutex.WaitOne(0); }
+        catch (AbandonedMutexException) { acquired = true; }
+        if (!acquired) throw new PatchBusyException();
+    }
+
     // Tests use these hooks to simulate failures and concurrent writes. Production passes null.
     internal static PatchStatus Apply(string path, PatchSpec spec, byte[] rawRecipe,
         Action gameClosed, Action beforeReplace, Action afterReplace)
@@ -290,10 +335,7 @@ internal static class PatchEngine
         string target = TargetPath(path);
         using (var mutex = new Mutex(false, MutexName(target)))
         {
-            bool acquired;
-            try { acquired = mutex.WaitOne(0); }
-            catch (AbandonedMutexException) { acquired = true; }
-            if (!acquired) throw new PatchBusyException();
+            Acquire(mutex);
             try
             {
                 PatchStatus status = CheckCore(target, spec, rawRecipe, gameClosed);

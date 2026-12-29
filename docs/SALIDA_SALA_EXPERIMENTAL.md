@@ -22,7 +22,7 @@ El flujo normal de v1.0.9 integra seis protecciones y LAA para Steam vanilla. La
 
 Los tres estados ocupan 4.460.544 bytes. Las recetas identifican por hash tanto entrada como resultado; no admiten cualquier ejecutable con direcciones similares.
 
-Estas órdenes se ejecutan con el juego cerrado y sirven para v1.0.9, v1.0.10 y v1.0.11.
+Estas órdenes se ejecutan con el juego cerrado y sirven desde v1.0.9 hasta v1.0.12. La [verificación del 29/12/2026](ENTREGA_ACTUAL.md) confirmó que v1.0.12 conserva las recetas de v1.0.11.
 
 ```powershell
 Syncrash.exe --check-menu-guard 'RUTA/gbr.exe'

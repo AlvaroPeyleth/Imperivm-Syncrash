@@ -1,14 +1,16 @@
 # Syncrash: estado y próximos pasos
 
-**v1.0.11 · 27/12/2026.** La [versión experimental](ENTREGA_ACTUAL.md) está pensada para **Steam sin mods**. Community v12 exacto solo admite las órdenes individuales de maldición y protecciones online. Su soporte general sigue pendiente.
+**v1.0.12 · 29/12/2026.** La [versión experimental](ENTREGA_ACTUAL.md) está pensada para **Steam sin mods**. Community v12 exacto solo admite las órdenes individuales de maldición y protecciones online. Su soporte general sigue pendiente.
 
-## Alcance de 1.0.11.0
+## Alcance de 1.0.12.0
 
 Un único EXE con protección de cierres y LAA. Pantalla adaptable con suavizado y reparación de voces son opciones independientes, marcadas por defecto y desactivables. El juego se abre normalmente, también desde `gbr.exe`. Consulta los hashes y el estado de publicación en la [ficha de entrega](ENTREGA_ACTUAL.md), y el alcance y mantenimiento en la [ficha técnica](SALIDA_SALA_EXPERIMENTAL.md).
 
 Voces cubre español, italiano e inglés con WAV sueltos extraídos de los PAK identificados; el cambio de idioma se realiza al reaplicar. Las pruebas históricas y la sesión multijugador de 1.0.4 siguen en su [ficha](CANDIDATO_1.0.4.md): no se atribuyen al nuevo aplicador ni a las voces. No se exigen nuevos análisis antivirus; se mantienen comprobaciones de integridad y funcionamiento.
 
 ## Siguiente paso
+
+Contrastar en Windows nativo el EXE de la [ficha de v1.0.12](ENTREGA_ACTUAL.md) con dos compilaciones del proyecto. Ejecutar `tests/run.ps1` con y sin pantalla y repetir la actualización con el paquete anterior. Comprobar especialmente la liberación del icono, las uniones de directorios, los bloqueos y los códigos de [`--check-all`](FUNCIONAMIENTO.md#comprobar-las-protecciones). Repetir la reparación y retirada tras un fallo del parche base con un componente ausente y una copia ajena idéntica en su lugar.
 
 Probar la [pantalla integrada en v1.0.11](../src/Screen/README.md#estabilidad-durante-el-juego) al instalar desde cero y al actualizar desde v1.0.10 en Steam sin mods. Comparar la misma escena con la pantalla original y con la pantalla adaptable activada. Registrar por separado cierres, pérdida de imagen y errores de sincronización. Comprobar el arranque en el menú con y sin detección de monitor, la entrada y salida de partida, el guardado y la recarga. Mantener la resolución interna admitida de 1920×1080. Durante la partida, alternar Alt+Tab, minimización y restauración. Comprobar el retorno del suavizado después de perder el dispositivo y que la salida por GDI conserva la imagen.
 

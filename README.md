@@ -15,7 +15,7 @@
 
 Syncrash es un parche independiente para **Imperivm RTC: HD Edition — Great Battles of Rome**, pensado para la edición de Steam sin mods (**Steam vanilla**). El proyecto investiga los cierres y las desincronizaciones del juego.
 
-**Syncrash v1.0.11 · Todo en un solo EXE.** Incluye las seis protecciones contra cierres, la ampliación de memoria, la pantalla adaptable con suavizado y la reparación de voces. Puedes instalarlo desde cero o actualizar desde v1.0.10 sin descargar nada más.
+**Todo en un solo EXE.** Syncrash incluye seis protecciones contra cierres, la ampliación de memoria, la pantalla adaptable con suavizado y la reparación de voces. Puedes instalarlo desde cero o actualizar una versión anterior reconocida.
 
 **Versión experimental.** Si falla la detección del monitor, Syncrash deja que el juego use su pantalla original. La pantalla adaptable mejora la recuperación de la imagen al cambiar de ventana o si falla Direct3D. Falta medir el efecto en partidas reales.
 
@@ -29,7 +29,7 @@ La pantalla adaptable y la reparación de voces vienen **marcadas por defecto**.
 
 ## Descargar y jugar
 
-Pulsa **Descargar Syncrash.exe** en la cabecera. El enlace apunta siempre a la última versión. Puedes [verificar el archivo](docs/ENTREGA_ACTUAL.md) antes de abrirlo.
+Pulsa **Descargar Syncrash.exe** en la cabecera. GitHub Releases marca la última versión publicada. Para [verificar la descarga](docs/ENTREGA_ACTUAL.md), compara el tamaño y el SHA256 con la ficha de esa versión.
 
 1. Cierra Imperivm y abre **Syncrash.exe**.
 2. Si no encuentra el juego, pulsa **Elegir…** y selecciona el `gbr.exe` de tu edición de Steam sin mods.
@@ -43,6 +43,8 @@ Puedes actualizar un parche anterior reconocido. Si ya tenías las seis protecci
 **Si cambias de idioma:** cierra el juego y vuelve a aplicar Syncrash antes de jugar para actualizar las voces.
 
 **Si una instalación se interrumpe**, deja cerrado el juego y vuelve a aplicar las mismas opciones. Si aparece un conflicto, conserva el archivo indicado y comprueba su procedencia. Un registro pendiente de voces de v1.0.9 requiere [revisión manual](docs/FUNCIONAMIENTO.md#recuperación-de-voces). Las instalaciones terminadas siguen siendo válidas.
+
+**Con v1.0.12** puedes [comprobar la instalación](docs/FUNCIONAMIENTO.md#comprobar-las-protecciones) con `--check-all` antes de reintentar. Revisa las protecciones, la pantalla y las voces sin cambiar archivos. Con v1.0.11, usa las tres consultas individuales de la guía.
 
 **Para quitarlo:** desmarca **Añadir pantalla adaptable** y **Reparar voces de unidades**, aplica y después verifica archivos en Steam para recuperar también `gbr.exe`. Puedes retirar solo una función desmarcando su casilla. Steam no elimina por sí solo los WAV añadidos. Syncrash no crea copia de `gbr.exe`.
 

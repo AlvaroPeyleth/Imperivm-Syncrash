@@ -92,7 +92,9 @@ internal static class VoiceCompatibility
     // Check every ancestor, including the installation directory and dangling links.
     internal static string SafePath(string directory, string relative)
     {
-        if (string.IsNullOrEmpty(relative) || relative.Contains("\\")) throw new InvalidDataException("Ruta de voces inválida.");
+        // Windows drive prefixes and alternate streams are never relative voice names.
+        if (string.IsNullOrEmpty(relative) || relative.Contains("\\") || relative.Contains(":"))
+            throw new InvalidDataException("Ruta de voces inválida.");
         foreach (string part in relative.Split('/'))
             if (part.Length == 0 || part == "." || part == ".." || part.EndsWith(".") || part.EndsWith(" ") || part.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
                 throw new InvalidDataException("Ruta de voces inválida.");
@@ -170,8 +172,18 @@ internal static class VoiceCompatibility
     internal static void LoadAudio(string directory, VoiceLanguage language, string dataHash)
     {
         using (var data = OpenVoiceInput(directory, "Packs/data.pak", "Comprueba que has elegido el gbr.exe de la instalación de Steam."))
-            if (PatchEngine.HashStream(data) != dataHash)
-                throw new InvalidDataException("data.pak no coincide con la versión de voces admitida.");
+            VerifyData(PatchEngine.HashStream(data), dataHash);
+        LoadLanguagePack(directory, language);
+    }
+
+    private static void VerifyData(string verifiedHash, string expectedHash)
+    {
+        if (string.IsNullOrEmpty(verifiedHash) || verifiedHash != expectedHash)
+            throw new InvalidDataException("data.pak no coincide con la versión de voces admitida.");
+    }
+
+    private static void LoadLanguagePack(string directory, VoiceLanguage language)
+    {
         using (var stream = OpenVoiceInput(directory, "local/" + language.Language + ".pak", "Comprueba que el idioma seleccionado está instalado."))
         using (var reader = new BinaryReader(stream, Encoding.GetEncoding(28591)))
         {
@@ -558,12 +570,46 @@ internal static class VoiceCompatibility
 
     internal static string CheckGame(string path, out bool complete)
     {
-        string directory = GameDirectory(path);
-        VoiceCatalog catalog = Catalog();
-        VoiceLanguage target = Language(catalog, SelectedLanguage(directory));
-        LoadAudio(directory, target, catalog.DataHash);
-        complete = Check(directory, catalog, target);
-        return complete ? "Voces instaladas y verificadas: " + DisplayLanguage(target.Language) + "." :
-            "Voces pendientes de aplicar o actualizar para " + DisplayLanguage(target.Language) + ". No se ha modificado ningún archivo.";
+        return CheckGame(path, null, out complete);
+    }
+
+    internal static string CheckGame(string path, string verifiedDataHash, out bool complete)
+    {
+        return CheckLanguage(GameDirectory(path), Catalog(), verifiedDataHash, out complete);
+    }
+
+    internal static string CheckLanguage(string directory, VoiceCatalog catalog, string verifiedDataHash, out bool complete)
+    {
+        using (var gate = verifiedDataHash == null ? null : OpenExistingGate(directory))
+        using (var settings = OpenSettings(directory))
+        {
+            VoiceLanguage target = Language(catalog, ReadLanguage(settings));
+            if (verifiedDataHash == null) LoadAudio(directory, target, catalog.DataHash);
+            else
+            {
+                // WithCheckedGame keeps this PAK open. Still enforce the voice path and catalog.
+                SafePath(directory, "Packs/data.pak");
+                VerifyData(verifiedDataHash, catalog.DataHash);
+                LoadLanguagePack(directory, target);
+            }
+            complete = Check(directory, catalog, target);
+            return complete ? "Voces instaladas y verificadas: " + DisplayLanguage(target.Language) + "." :
+                "Voces pendientes de aplicar o actualizar para " + DisplayLanguage(target.Language) + ". No se ha modificado ningún archivo.";
+        }
+    }
+
+    // Take exclusive read access to the existing coordination file. Configure
+    // holds a shared writer, and a diagnostic must never create missing state.
+    private static FileStream OpenExistingGate(string directory)
+    {
+        string path = SafePath(directory, StateDirectory + "/lock");
+        try { return File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None); }
+        catch (FileNotFoundException) { return null; }
+        catch (DirectoryNotFoundException) { return null; }
+        catch (IOException error)
+        {
+            if ((error.HResult & 0xffff) == 32) throw new PatchBusyException();
+            throw;
+        }
     }
 }

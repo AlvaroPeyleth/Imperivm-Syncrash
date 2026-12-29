@@ -8,7 +8,7 @@ El código de Syncrash, las recetas del parche y las instrucciones de compilaci�
 
 En v1.0.11 el [componente de pantalla](../src/Screen/README.md#compilar-y-comprobar-la-variante) y sus fuentes se incluyen en el EXE. El proceso comprueba los hashes de ambas bibliotecas y los perfiles. Las fuentes exportadas permiten recompilar la pantalla sin conexión. El registro de instalación conserva la identidad de cada generación hasta que se sustituyen los componentes.
 
-La [versión 1.0.11](ENTREGA_ACTUAL.md) sigue siendo experimental. Conserva el mapa de voces de v1.0.5. Las grabaciones proceden de tu instalación. Los resultados de versiones anteriores corresponden únicamente a los archivos que se comprobaron entonces.
+La [compilación 1.0.12](ENTREGA_ACTUAL.md) conserva los 30 recursos incrustados de v1.0.11, incluidas las recetas, las bibliotecas, los perfiles, el ZIP de fuentes y el mapa de voces. Las grabaciones proceden de tu instalación. La [consulta conjunta](FUNCIONAMIENTO.md#comprobar-las-protecciones) solo lee archivos locales y omite rutas personales y hashes en sus mensajes. Los resultados de versiones anteriores corresponden únicamente a los archivos que se comprobaron entonces.
 
 Desde el 27/09/2026 no se exigen análisis antivirus periódicos para preparar entregas. Se mantienen las comprobaciones de archivos y las pruebas funcionales del aplicador. El EXE no tiene firma digital; una incidencia puede comunicarse indicando versión y mensaje recibido.
 
