@@ -83,11 +83,14 @@ internal static class ScreenCompatibility
     // keeps the v1 record with the exact hashes of its own generation.
     private static int All(ScreenFile[] files) { return (1 << files.Length) - 1; }
 
-    private static byte[] Marker(ScreenFile[] files, int mask)
+    private static byte[] Marker(ScreenFile[] files, int mask, int pending = -1, string identity = null)
     {
         var text = new StringBuilder(MarkerPrefix);
         text.Append(mask == All(files) ? "v1" : "p" + mask.ToString("X")).Append('\n');
         foreach (ScreenFile file in files) text.Append(file.Name).Append(' ').Append(file.Hash).Append('\n');
+        if (identity != null)
+            text.Append("pending ").Append(pending.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                .Append(' ').Append(identity).Append('\n');
         return new UTF8Encoding(false).GetBytes(text.ToString());
     }
 
@@ -156,11 +159,8 @@ internal static class ScreenCompatibility
                 throw new IOException("Ha cambiado " + files[index].Name + ". Se conserva.");
             identity = FileIdentity(input);
         }
-        byte[] manifest = Marker(files, mask & ~(1 << index));
         // A filesystem without stable IDs keeps the conservative p0..pE policy.
-        if (identity == null) return manifest;
-        return Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(manifest) +
-            "pending " + index.ToString(System.Globalization.CultureInfo.InvariantCulture) + " " + identity + "\n");
+        return Marker(files, mask & ~(1 << index), index, identity);
     }
 
     private static bool Exists(string path, bool forRemoval = false)
@@ -188,12 +188,29 @@ internal static class ScreenCompatibility
         string marker = Path.Combine(directory, MarkerName);
         recorded = -1;
         Journal journal = null;
+        byte[] expected = null;
         if (Exists(marker, forRemoval))
         {
             journal = new Journal(marker);
             recorded = Confirmed(files, journal.ManifestHash);
             if (recorded < 0 || (journal.Pending >= 0 && (recorded & (1 << journal.Pending)) != 0))
                 throw new IOException("Hay otra configuración de pantalla instalada. Desmarca pantalla y aplica para retirarla; después marca y aplica las nuevas opciones. Los archivos se han conservado.");
+            if (recover)
+            {
+                // Forget gaps before a locked component or the base patch can interrupt us.
+                // Keep any pending identity until that component has also been checked.
+                expected = journal.Raw;
+                int remaining = recorded;
+                for (int i = 0; i < files.Length; i++)
+                    if ((recorded & (1 << i)) != 0 && !Exists(Path.Combine(directory, files[i].Name)))
+                        remaining &= ~(1 << i);
+                if (remaining != recorded)
+                {
+                    expected = Marker(files, remaining, journal.Pending, journal.Identity);
+                    Publish(marker, expected, journal.Raw);
+                    recorded = remaining;
+                }
+            }
         }
         int present = 0;
         for (int i = 0; i < files.Length; i++)
@@ -216,7 +233,7 @@ internal static class ScreenCompatibility
             // Only called under the directory mutex after checking every file.
             // Read-only checks never complete a pending write on the user's behalf.
             recorded |= present & (1 << journal.Pending);
-            Publish(marker, Marker(files, recorded), journal.Raw);
+            Publish(marker, Marker(files, recorded), expected);
         }
         return present;
     }
@@ -424,9 +441,22 @@ internal static class ScreenCompatibility
 
     internal static string CheckGame(string path, out bool complete)
     {
-        PatchStatus status = PatchEngine.CheckGame(path);
+        return CheckGame(path, PatchEngine.CheckGame(path), out complete);
+    }
+
+    internal static string CheckGame(string path, PatchStatus status, out bool complete)
+    {
         string directory = GameDirectory(path);
-        ScreenFile[] files = InstalledFiles(directory);
+        using (Mutex mutex = Lock(directory))
+        {
+            Acquire(mutex);
+            try { return Check(directory, InstalledFiles(directory), status, out complete); }
+            finally { mutex.ReleaseMutex(); }
+        }
+    }
+
+    internal static string Check(string directory, ScreenFile[] files, PatchStatus status, out bool complete)
+    {
         bool screen = Inspect(directory, files);
         bool previous = files[3].Hash == PreviousProxy;
         complete = status == PatchStatus.AlreadyInstalled && screen && !previous;

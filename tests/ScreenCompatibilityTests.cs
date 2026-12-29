@@ -104,6 +104,102 @@ internal static partial class SyncrashTests
         }
     }
 
+    private static void ScreenMissingBeforeBase()
+    {
+        foreach (bool partial in new[] { false, true })
+        foreach (string operation in new[] { "repair", "remove", "upgrade" })
+        using (var f = new Fixture())
+        {
+            ScreenFile[] files = ScreenFixture();
+            if (partial)
+                Throws<IOException>(() => ScreenCompatibility.Install(f.Root, files, () => f.Apply(), delegate { },
+                    i => { if (i == 3) throw new IOException("interrupted"); }));
+            else ScreenCompatibility.Install(f.Root, files, () => f.Apply(), delegate { }, null);
+            string marker = Path.Combine(f.Root, ScreenCompatibility.MarkerName);
+            string missing = Path.Combine(f.Root, files[2].Name);
+            File.Delete(missing);
+            string before = PatchEngine.HashFile(marker);
+            Assert(!ScreenCompatibility.Inspect(f.Root, files) && PatchEngine.HashFile(marker) == before,
+                "inspection changed a missing component's record");
+            bool called = false;
+            Func<PatchStatus> fail = delegate { called = true; throw new IOException("base rejected"); };
+            if (operation == "remove")
+                Throws<IOException>(() => ScreenCompatibility.Remove(f.Root, files, delegate { }, null, fail));
+            else if (operation == "upgrade")
+                Throws<IOException>(() => ScreenCompatibility.Install(f.Root, UpdatedScreenFixture(), fail, delegate { }, null, dir => files));
+            else Throws<IOException>(() => ScreenCompatibility.Install(f.Root, files, fail, delegate { }, null));
+            Assert(called && !File.Exists(missing) && File.Exists(Path.Combine(f.Root, files[3].Name)) == !partial,
+                "failure changed components or did not reach the base patch");
+            File.WriteAllBytes(missing, files[2].Data);
+            string reduced = PatchEngine.HashFile(marker);
+            called = false;
+            Throws<IOException>(() => ScreenCompatibility.Remove(f.Root, files, delegate { }, null,
+                delegate { called = true; return f.Apply(); }));
+            Throws<IOException>(() => ScreenCompatibility.Install(f.Root, files, fail, delegate { }, null));
+            Assert(!called && PatchEngine.HashFile(missing) == files[2].Hash && PatchEngine.HashFile(marker) == reduced,
+                "identical replacement was claimed after " + operation);
+            File.Move(missing, Path.Combine(f.Root, "user-backup.bin"));
+            Assert(ScreenCompatibility.Remove(f.Root, files, delegate { }, null) && !File.Exists(marker),
+                "could not remove the remaining confirmed components");
+        }
+    }
+
+    private static void ScreenMissingWithLock()
+    {
+        foreach (int missing in new[] { 0, 3 })
+        using (var f = new Fixture())
+        {
+            var files = ScreenFixture();
+            ScreenCompatibility.Install(f.Root, files, () => f.Apply(), delegate { }, null);
+            string path = Path.Combine(f.Root, files[missing].Name);
+            string other = Path.Combine(f.Root, files[3 - missing].Name);
+            File.Delete(path);
+            bool patched = false;
+            using (File.Open(other, FileMode.Open, FileAccess.Read, FileShare.None))
+                Throws<IOException>(() => ScreenCompatibility.Install(f.Root, files,
+                    delegate { patched = true; return f.Apply(); }, delegate { }, null));
+            Assert(!patched && !File.Exists(path) && PatchEngine.HashFile(other) == files[3 - missing].Hash,
+                "locked component did not stop the patch");
+            File.WriteAllBytes(path, files[missing].Data);
+            Throws<IOException>(() => ScreenCompatibility.Remove(f.Root, files, delegate { }, null));
+            Assert(PatchEngine.HashFile(path) == files[missing].Hash, "replacement lost after a lock");
+        }
+    }
+
+    private static void ScreenBaseFailureRetry()
+    {
+        foreach (bool remove in new[] { false, true })
+        using (var f = new Fixture())
+        {
+            ScreenFile[] files = ScreenFixture();
+            ScreenCompatibility.Install(f.Root, files, () => f.Apply(), delegate { }, null);
+            string marker = Path.Combine(f.Root, ScreenCompatibility.MarkerName);
+            DateTime stamp = new DateTime(2020, 1, 1);
+            File.SetLastWriteTimeUtc(marker, stamp);
+            foreach (ScreenFile file in files) File.SetLastWriteTimeUtc(Path.Combine(f.Root, file.Name), stamp);
+            Func<PatchStatus> fail = delegate { throw new IOException("base rejected"); };
+            Action attempt = delegate {
+                if (remove) ScreenCompatibility.Remove(f.Root, files, delegate { }, null, fail);
+                else ScreenCompatibility.Install(f.Root, files, fail, delegate { }, null);
+            };
+            Throws<IOException>(attempt);
+            Assert(ScreenCompatibility.Inspect(f.Root, files) && File.GetLastWriteTimeUtc(marker) == stamp,
+                "base failure changed complete installation record");
+            foreach (ScreenFile file in files)
+                Assert(File.GetLastWriteTimeUtc(Path.Combine(f.Root, file.Name)) == stamp, "complete component rewritten");
+            File.Delete(Path.Combine(f.Root, files[1].Name));
+            Throws<IOException>(attempt);
+            Assert(PatchEngine.HashFile(marker) != PatchEngine.HashBytes(ScreenCompatibility.Marker(files)),
+                "missing component still claimed after base failure");
+            if (!remove)
+            {
+                Assert(ScreenCompatibility.Install(f.Root, files, () => f.Apply(), delegate { }, null), "repair retry failed");
+                Assert(ScreenCompatibility.Inspect(f.Root, files), "incomplete repair");
+            }
+            Assert(ScreenCompatibility.Remove(f.Root, files, delegate { }, null) && !File.Exists(marker), "removal retry failed");
+        }
+    }
+
     private static void ScreenForeignFiles()
     {
         using (var f = new Fixture())

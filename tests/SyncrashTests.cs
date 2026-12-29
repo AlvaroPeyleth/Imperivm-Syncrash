@@ -63,6 +63,9 @@ internal static partial class SyncrashTests
         Run("CLI redirected streams without console", CliRedirected);
         Run("embedded MIT license preserves the text and release line endings", EmbeddedLicense);
         Run("screen install, idempotence and removal preserve game files", ScreenLifecycle);
+        Run("screen repairs and removals forget gaps before the base patch", ScreenMissingBeforeBase);
+        Run("screen repair forgets gaps even when another file is locked", ScreenMissingWithLock);
+        Run("screen base failure preserves complete files and supports retry", ScreenBaseFailureRetry);
         Run("screen recognizes 80 current and historic journal states", ScreenGenerations);
         Run("screen migration recovers on either side of the journal switch", ScreenUpgradeRecovery);
         Run("screen migration protects modified, locked and unclaimed files", ScreenUpgradeConflicts);

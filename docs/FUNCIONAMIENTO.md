@@ -101,7 +101,11 @@ El registro `syncrash-screen-installation.txt` identifica los componentes confir
 
 Antes de añadir o retirar cada archivo, Syncrash guarda en el registro una línea temporal `pending` con una huella del identificador del archivo en ese volumen, si Windows lo facilita. Al terminar la operación se elimina esa línea. Si el proceso se interrumpe, al volver a aplicar o retirar se comprueban tanto la huella como el contenido antes de reconocer el archivo pendiente. Consultar el estado no cambia el registro.
 
-Si el archivo ha cambiado, si reaparece sin una operación registrada o si falta el identificador que permitiría reconocerlo, Syncrash se detiene y lo conserva. Comprueba su procedencia y guárdalo aparte antes de reintentar. En un registro antiguo `v1` incompleto no se puede distinguir un archivo ajeno idéntico de uno ya instalado.
+Si el archivo ha cambiado, si reaparece sin una operación registrada o si falta el identificador que permitiría reconocerlo, Syncrash se detiene y lo conserva. Comprueba su procedencia y guárdalo aparte antes de reintentar.
+
+**Recuperación en desarrollo · 29/12/2026.** Al reparar, actualizar o retirar, Syncrash quita del registro los componentes ausentes antes de leer el resto o aplicar el parche base. Si la operación falla y alguien coloca allí una copia idéntica, se conserva. Esto incluye los registros completos y parciales reconocidos. Si el registro está bloqueado, hay que liberarlo y reintentar antes de añadir otros archivos. Una sustitución idéntica en una ruta que seguía confirmada es indistinguible. La consulta `--check-screen` respeta el bloqueo de pantalla y mantiene intacto el registro.
+
+Las tres [regresiones de pantalla](../tests/ScreenCompatibilityTests.cs) fallaron sobre `1f1654b` y pasaron con la corrección. Pasaron los 26 casos sintéticos de pantalla con Wine 10 y Wine Mono en Linux, incluidos los de identidad de archivo. Queda repetirlos en Windows nativo y comprobar la actualización con el paquete anterior.
 
 ### Recuperación de voces
 
