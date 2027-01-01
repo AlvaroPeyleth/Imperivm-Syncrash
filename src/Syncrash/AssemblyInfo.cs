@@ -3,7 +3,7 @@ using System.Reflection;
 [assembly: AssemblyDescription("Parche experimental de estabilidad para Imperivm Steam vanilla")]
 [assembly: AssemblyProduct("Syncrash")]
 [assembly: AssemblyCompany("PEYLETH SOLUTIONS SL")]
-[assembly: AssemblyCopyright("Copyright (c) 2026 AlvaroPeyleth (Discord: xtalvarotx)")]
+[assembly: AssemblyCopyright("Copyright (c) 2027 AlvaroPeyleth (Discord: xtalvarotx)")]
 [assembly: AssemblyVersion("1.0.12.0")]
 [assembly: AssemblyFileVersion("1.0.12.0")]
 [assembly: AssemblyInformationalVersion("1.0.12")]
